@@ -6,6 +6,57 @@ internal sealed partial class PanelView
     internal readonly Activity Stats=new Activity();
     internal bool Roam, Game, Picked, Walking, Falling, Effects=true, ShowMouse=true, ShowKeys=true;
     internal double LookX,LookY,Stride,Squash;
+    internal bool FollowPointer=true, WordEffects=true;
+    internal enum WordMood { None, Love, Laugh, Nuzzle }
+    internal WordMood mood;
+    int moodAt;
+    double MoodTime { get { return Unit(unchecked(Now-moodAt)/1550.0); } }
+    double MoodTilt { get { return mood==WordMood.Nuzzle?Math.Sin(MoodTime*Math.PI*3)*11:0; } }
+    double MoodBob { get { return mood==WordMood.Laugh?-Math.Abs(Math.Sin(MoodTime*Math.PI*6))*5:0; } }
+    bool MoodHappy { get { return mood==WordMood.Nuzzle || mood==WordMood.Love; } }
+    int MoodFace { get { return mood==WordMood.Love?6:mood==WordMood.Laugh?7:0; } }
+    static int KeywordEnd(string phrase,string word)
+    {
+        int index=phrase.LastIndexOf(word,StringComparison.Ordinal);
+        return index<0?0:index+word.Length;
+    }
+    void RespondTo(string phrase,int added,int time)
+    {
+        int love=Math.Max(KeywordEnd(phrase,"爱你"),KeywordEnd(phrase,"喜欢你"));
+        int laugh=KeywordEnd(phrase,"哈哈");
+        int rub=KeywordEnd(phrase,"摸摸");
+        if(Math.Max(love,Math.Max(laugh,rub))<=phrase.Length-added)return;
+        mood=rub>laugh && rub>love?WordMood.Nuzzle:laugh>love?WordMood.Laugh:WordMood.Love;
+        moodAt=time;
+    }
+    void DrawMood(DrawingContext d,double x,double y,double distance)
+    {
+        if(mood==WordMood.None || !Effects)return;
+        double t=MoodTime;
+        d.PushOpacity(Unit(t*8)*Unit((1-t)*5));
+        for(int i=0;i<2;i++){
+            double sign=i==0?-1:1;
+            double px=x+sign*(distance+3*Math.Sin(t*9+i)),py=y+12*i-13*t;
+            if(mood==WordMood.Laugh){
+                At(d,px,py,1);
+                d.PushTransform(new ScaleTransform(sign,1));
+                Path(d,"M0 0 L7 -6 M3 6 L12 5",null,rose,3);
+                d.Pop();d.Pop();
+            }
+            else if(mood==WordMood.Love)Heart(d,px,py,.7+.15*Math.Sin(t*12+i));
+            else Star(d,px,py,.85,gold);
+        }
+        d.Pop();
+    }
+    internal void AimAt(double dx,double dy,double seconds)
+    {
+        double ax=FollowPointer?ClampTo(dx/65,-3.6,3.6):0;
+        double ay=FollowPointer?ClampTo(dy/70,-2.6,2.6):0;
+        double k=1-Math.Exp(-seconds/.065);
+        double mx=(ax-LookX)*k,my=(ay-LookY)*k;
+        LookX+=mx;LookY+=my;
+        if(!Board && !Sleeping && (Math.Abs(mx)+Math.Abs(my)>.01))InvalidateVisual();
+    }
     internal int Skin,Hat,Tier,Milestone;
     int patAt,printAt,keyAt,mouseAt,wheelAt;
     bool patted,printed,keyOn,mouseOn,wheelOn;
@@ -144,8 +195,8 @@ internal sealed partial class PanelView
             Oval(d,gold,66,77,5,5,cocoa,1.5);
             double s=.9;
             At(d,21,6+settle*17+Math.Sin(Now*.003)*1.5,s);
-            d.PushTransform(new RotateTransform(Petting?-8:2*w,50,45));
-            Cat(d,Yawn || (uint)Now%3500<130,Petting,LookX,Picked,Skin,Hat,LookY,Yawn);
+            d.PushTransform(new RotateTransform((Petting?-8:2*w)+MoodTilt,50,45));
+            Cat(d,Yawn || (uint)Now%3500<130,MoodHappy || Petting,LookX,Picked,Skin,Hat,LookY,Yawn,MoodFace);
             d.Pop();d.Pop();
             for(int i=0;i<2;i++){
                 double side=i==0?-1:1;
@@ -164,6 +215,7 @@ internal sealed partial class PanelView
         }
     }
     void Extras(DrawingContext d){
+        DrawMood(d,66,32,55);
         if(Petting){
             double f=Math.Max(0,unchecked(Now-patAt)/950.0);
             d.PushOpacity(Math.Min(1,(1-f)*4));

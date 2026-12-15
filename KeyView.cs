@@ -211,6 +211,8 @@ internal sealed partial class KeyView : Window
     IntPtr handle, buffer;
     bool running, waitForRelease;
     bool ordered;
+    ImeBubbles ime;
+    string lastImeStatus="尚未收到输入法通知";
     readonly bool[] letterDown=new bool[26];
     const int Toggle = 81, LockKey = 82;
 
@@ -321,11 +323,17 @@ internal sealed partial class KeyView : Window
             {
                 ordered=prefs.Keyboard && Native.EnableLetters(handle);
                 panel.Wheel = prefs.Mouse && Native.EnableWheel(handle);
+                if(prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game)
+                    ime = new ImeBubbles(Dispatcher, delegate(bool composing,string text) {
+                        if(running && !dragging && !waitForRelease)
+                            panel.Composition(composing,text,Environment.TickCount);
+                    },delegate(string state){lastImeStatus=state;});
                 clock.Start();
             }
             else
             {
                 clock.Stop();
+                if(ime!=null){ ime.Stop(); ime=null; }
                 panel.Stats.Stop();
                 if(ordered) Native.EnableLetters(IntPtr.Zero);
                 ordered=false;

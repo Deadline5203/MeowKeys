@@ -230,20 +230,18 @@ internal sealed partial class KeyView
         panel.Stats.Tick(now);
         if(panel.Buddy.Sync(Activity.Today,panel.Stats.MinutesMs))panel.Buddy.Save(Care.FileName);
         FadePet(prefs.AutoFade && !dragging && !locked && IsMouseOver,.2);
-        if(dragging || locked || prefs.Game || !IsLoaded){lastStep=now;return;}
+        if(dragging || prefs.Game || !IsLoaded){lastStep=now;return;}
         double dt=Math.Min(.045,Math.Max(0,unchecked(now-lastStep)/1000.0));lastStep=now;
-        Point cursor=Mouse.GetPosition(this);
-        if(!double.IsNaN(cursor.X) && !double.IsInfinity(cursor.X))
-        {
-            panel.LookX=Math.Max(-3,Math.Min(3,(cursor.X/Zoom-(prefs.Board?panel.BoardCenter:70))/85));
-            panel.LookY=Math.Max(-2,Math.Min(2,(cursor.Y/Zoom-54)/85));
-        }
-        if(!panel.Roam)return;
+        Point cursor=Mouse.GetPosition(panel);
+        if(double.IsNaN(cursor.X) || double.IsInfinity(cursor.X) ||
+            double.IsNaN(cursor.Y) || double.IsInfinity(cursor.Y))return;
+        panel.AimAt(cursor.X-(prefs.Board?panel.BoardCenter:prefs.Mini?74:66),cursor.Y-(prefs.Board?61:53),dt);
+        if(!panel.Roam || locked)return;
         if(!placed){travel.Place(Left,Top);placed=true;}
         var bounds=ScreenArea(Left+Width/2,Top+Height/2);
         bool walk=panel.CanWalk && !IsMouseOver;
         travel.Move(dt,bounds.Left,bounds.Right-Width,bounds.Bottom-Height+6*Zoom,
-            Left+cursor.X-Width/2,walk);
+            Left+cursor.X*Zoom-Width/2,walk);
         panel.Stride=travel.Stride;
         panel.Walking=walk && travel.Ground && Math.Abs(travel.Speed)>1;
         panel.Falling=!travel.Ground;

@@ -8,7 +8,9 @@ using System.Windows.Media;
 
 internal sealed class Preferences
 {
-    internal bool Mini=true, Merge=true, JoinLetters=true;
+    internal bool Mini=true, Merge=true, JoinLetters=true, ChineseBubbles;
+    internal bool JoinChinese=true, WordEffects=true, FollowPointer=true;
+    internal int BubbleMotion;
     internal bool Board,Game,Roam,Keyboard=true,Mouse=true,Effects=true,Voice,KeysSound;
     internal int Skin,Hat,Layout,Light=1,Bright=72,Tempo=100;
     internal bool Eco=true,AutoFade;
@@ -67,6 +69,11 @@ internal sealed class Preferences
                     case "Mini": p.Mini=bool.Parse(v); break;
                     case "Merge": p.Merge=bool.Parse(v); break;
                     case "JoinLetters": p.JoinLetters=bool.Parse(v); break;
+                    case "ChineseBubbles": p.ChineseBubbles=bool.Parse(v); break;
+                    case "JoinChinese": p.JoinChinese=bool.Parse(v); break;
+                    case "WordEffects": p.WordEffects=bool.Parse(v); break;
+                    case "FollowPointer": p.FollowPointer=bool.Parse(v); break;
+                    case "BubbleMotion": p.BubbleMotion=Limit(v,0,3); break;
                     case "Scale": p.Scale=Limit(v,60,200); break;
                     case "Deck": p.Deck=Limit(v,60,100); break;
                     case "Alpha": p.Alpha=Limit(v,30,100); break;
@@ -89,6 +96,8 @@ internal sealed class Preferences
             var lines=new System.Collections.Generic.List<string> {
                 "Layout="+Layout,"Light="+Light,"Bright="+Bright,"Tempo="+Tempo,"Eco="+Eco,"AutoFade="+AutoFade,
                 "Mini="+Mini,"Merge="+Merge,"JoinLetters="+JoinLetters,"Scale="+Scale,"Deck="+Deck,"Alpha="+Alpha,"Life="+Life,
+                "ChineseBubbles="+ChineseBubbles,
+                "JoinChinese="+JoinChinese,"WordEffects="+WordEffects,"FollowPointer="+FollowPointer,"BubbleMotion="+BubbleMotion,
                 "Board="+Board,"Game="+Game,"Roam="+Roam,"Keyboard="+Keyboard,"Mouse="+Mouse,"Effects="+Effects,
                 "Voice="+Voice,"KeysSound="+KeysSound,"Skin="+Skin,"Hat="+Hat,
                 "Theme="+Theme,"TypefaceId="+TypefaceId,"PointSize="+PointSize,
@@ -135,8 +144,7 @@ internal sealed partial class KeyView
         panel.Trail.Mini=prefs.Mini || prefs.Board;
         panel.Merge=prefs.Merge;
         panel.JoinLetters=prefs.JoinLetters;
-        panel.Trail.Lifetime=prefs.Life*100;
-        panel.Trail.Theme=prefs.Theme;panel.Trail.FaceIndex=prefs.TypefaceId;panel.Trail.TextSize=prefs.PointSize;
+        ApplyBubbles(panel);
         panel.PauseHint="Ctrl + Alt + F"+prefs.PauseKey;
         panel.UnlockHint="Ctrl + Alt + F"+prefs.LockFunction;
         double prevCenter=panel.BoardCenter;
@@ -209,6 +217,7 @@ internal sealed partial class KeyView
         RefreshStudio(on,off);
         RefreshExtras();
         RefreshTabs(on,off);
+        RefreshBubbleStudio(on,off);
         Field<Slider>("size").Value=prefs.Scale;
         Field<Slider>("deck").Value=prefs.Deck;
         Field<DockPanel>("deckRow").Visibility=prefs.Board?Visibility.Visible:Visibility.Collapsed;
@@ -221,6 +230,11 @@ internal sealed partial class KeyView
         Field<CheckBox>("merge").IsChecked=prefs.Merge;
         Field<CheckBox>("letters").IsChecked=prefs.JoinLetters;
         Field<CheckBox>("letters").IsEnabled=!prefs.Game;
+        Field<CheckBox>("chinese").IsChecked=prefs.ChineseBubbles;
+        Field<CheckBox>("chinese").IsEnabled=prefs.Keyboard && !prefs.Game;
+        Field<TextBlock>("imeStatus").Visibility=prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game?Visibility.Visible:Visibility.Collapsed;
+        Field<TextBlock>("imeStatus").Text="上次识别 · "+lastImeStatus;
+        Field<TextBlock>("demo").Text=prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game?"你好":"hua";
         Field<CheckBox>("lockCat").IsEnabled=lockAvailable;
         Field<CheckBox>("lockCat").IsChecked=locked;
         Field<Button>("pause").Content=panel.Paused?"继续显示":"暂停显示";
@@ -261,12 +275,14 @@ internal sealed partial class KeyView
         Field<Button>("pause").Click+=delegate { TogglePause(); form.Close(); };
         InitStudio();
         InitExtras();
+        InitBubbleStudio();
         InitTabs();
         Field<Button>("reset").Click+=delegate {
             prefs=new Preferences{Board=true,Mini=false}; SetLocked(false); BindShortcuts(); LayoutPet(true); Remember(); RefreshForm();
         };
         Field<CheckBox>("merge").Click+=delegate { prefs.Merge=Field<CheckBox>("merge").IsChecked==true; Change(); };
         Field<CheckBox>("letters").Click+=delegate { prefs.JoinLetters=Field<CheckBox>("letters").IsChecked==true; Change(); };
+        Field<CheckBox>("chinese").Click+=delegate { prefs.ChineseBubbles=Field<CheckBox>("chinese").IsChecked==true; Change(); };
         Field<CheckBox>("lockCat").Click+=delegate { SetLocked(Field<CheckBox>("lockCat").IsChecked==true); };
         foreach(string name in new[]{"size","alpha","life","deck"})
         {
@@ -280,6 +296,7 @@ internal sealed partial class KeyView
             };
         }
         form.Closed+=delegate {
+            StopBubbleStudio();
             options=null;
             waitForRelease=true;
             if(handle!=IntPtr.Zero){ Remember(); UpdateState(); }

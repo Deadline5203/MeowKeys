@@ -20,6 +20,45 @@ internal sealed partial class PanelView : FrameworkElement
     internal bool Wake { get { return waking && unchecked(Now-wakeAt)<620; } }
     internal bool JoinLetters=true;
     string shownLetters="";
+    bool composing, hideCaption;
+    string recentCommit;
+    int imeTime, commitTime;
+    bool TypingKey(bool selecting)
+    {
+        if(Keys.Visible[17] || Keys.Visible[18] || Keys.Visible[91])return false;
+        foreach(int k in Keys.Order){
+            if(!Keys.Visible[k] || LiveKeys.Mouse(k))continue;
+            if(k==32 || k==13 || k>=48 && k<=57 || k>=96 && k<=105)return true;
+            if(!selecting && (LiveKeys.Letter(k) || k==8 || k==27 || k==9 ||
+                k>=33 && k<=40 || k>=186 && k<=192 || k==222))return true;
+        }
+        return false;
+    }
+    internal void Composition(bool active,string text,int time)
+    {
+        if(!active && text==null)Trail.BreakPhrase();
+        if(!active && text==null && !composing)return;
+        if(!composing){
+            // The first physical key can arrive before the editor announces composition.
+            Trail.Items.RemoveAll(b=>b.Letters && unchecked(time-b.Born)<250);
+        }
+        if(TypingKey(false)){
+            hideCaption=true;
+            shownLetters="";
+            Trail.SetCurrent("",time);
+        }
+        composing=active;
+        imeTime=time;
+        // Some providers deliver the same composition notifications twice.
+        if(text!=null && (text!=recentCommit || unchecked(time-commitTime)>=90)){
+            recentCommit=text;
+            commitTime=time;
+            string phrase=Trail.AddChinese(text,time);
+            if(WordEffects)RespondTo(phrase,text.Length,time);
+        }
+        Trail.InvalidateVisual();
+        InvalidateVisual();
+    }
     static bool SingleLetter(string s){return s.Length==1 && LiveKeys.Letter(s[0]);}
     int tenths;
     string WithCount(string s) { return Count>1 ? (s.Length==1?s.ToUpperInvariant():s)+" × "+Count :
@@ -31,6 +70,7 @@ internal sealed partial class PanelView : FrameworkElement
         Keys.Tap = delegate(int time) {
             tenths=0;
             shownLetters="";
+            hideCaption=composing?TypingKey(false):recentCommit!=null && unchecked(time-commitTime)<90 && TypingKey(true);
             bool mouse;
             string title=Caption(out mouse);
             bool plain=!Game && SingleLetter(title);
@@ -78,6 +118,9 @@ internal sealed partial class PanelView : FrameworkElement
     internal void Clear()
     {
         Keys.Clear(); Trail.Clear();
+        composing=hideCaption=false;
+        mood=WordMood.None;
+        recentCommit=null;
         tenths=0;
         shownLetters="";
         bouncing = waking = started = heldNow = false;
@@ -91,6 +134,12 @@ internal sealed partial class PanelView : FrameworkElement
         int old=Now, before=Idle;
         bool wasFast=Frenzy, wasWake=Wake;
         Now = now;
+        if(mood!=WordMood.None){
+            if(unchecked(now-moodAt)>=1550)mood=WordMood.None;
+            if(old/25!=now/25 || mood==WordMood.None)InvalidateVisual();
+        }
+        if(recentCommit!=null && unchecked(now-commitTime)>=90)recentCommit=null;
+        if(composing && unchecked(now-imeTime)>3000)composing=false;
         if(Board)BoardStep(now);
         else if(feedingNow){if(unchecked(now-feeding)>1450)feedingNow=false;InvalidateVisual();}
         if(!started){ started=true; lastInput=now; }
@@ -121,6 +170,7 @@ internal sealed partial class PanelView : FrameworkElement
     }
     string Caption(out bool mouse)
     {
+        if(hideCaption){mouse=false;return "";}
         if(shownLetters.Length!=0){mouse=false;return shownLetters;}
         var parts = new List<string>();
         mouse = false;
@@ -229,7 +279,9 @@ internal sealed partial class PanelView : FrameworkElement
         {
             At(d,x+gaze,46+gazeY,surprised?1.24:1);
             Brush eye=skin==2?vanilla:dark;
-            if (sleepy) Path(d,"M-6 0 Q0 6 6 0",null,eye,3.4);
+            if(expression==6)Heart(d,0,0,.78);
+            else if(expression==7)Path(d,x<50?"M-5 -5 L5 0 L-5 4":"M5 -5 L-5 0 L5 4",null,eye,3.3);
+            else if (sleepy) Path(d,"M-6 0 Q0 6 6 0",null,eye,3.4);
             else if(expression==3){Oval(d,dark,0,0,8,9);Star(d,0,0,1.02,gold);}
             else if (happy) Path(d,"M-6 2 Q0 -7 6 2",null,eye,3.6);
             else
@@ -247,7 +299,11 @@ internal sealed partial class PanelView : FrameworkElement
             d.Pop();
         }
         if(expression==5)Path(d,"M89 16 Q75 37 89 37 Q103 37 89 16Z",iceKey,cocoa,2);
-        if(expression==2)Path(d,"M44 60 Q50 55 56 60",null,cocoa,2.3);
+        if(expression==7){
+            Path(d,"M40 54 Q50 57 60 54 C58 71 42 71 40 54Z",dark,cocoa,1.8);
+            Oval(d,rose,50,63,4.8,2.8);
+        }
+        else if(expression==2)Path(d,"M44 60 Q50 55 56 60",null,cocoa,2.3);
         else if(yawn) Oval(d,rose,50,60,6,8,cocoa,2);
         else if(surprised) Oval(d,pink,50,57,3,4,cocoa,1.8);
         else {
@@ -265,14 +321,14 @@ internal sealed partial class PanelView : FrameworkElement
         double t=Idle/1000.0;
         double rest=Paused?1:Math.Min(1,Math.Max(0,(t-30)*2));
         double jump=Wake?Math.Sin(Math.PI*Math.Max(0,unchecked(Now-wakeAt))/620.0):0;
-        double glance=t>=10 && t<30?Math.Sin(t*2.25)*3.2:LookX;
+        double glance=!FollowPointer && t>=10 && t<30?Math.Sin(t*2.25)*3.2:LookX;
         double rush=Frenzy?Math.Sin(Now*.043):0;
         double breath=rest*Math.Sin(t*2.45);
         double lift=Wake?4*jump:4*bounce;
-        At(d,17+glance*.6+rush*1.7,7-lift+rest*14+breath,.96);
+        At(d,17+glance*.6+rush*1.7,7-lift+rest*14+breath+MoodBob,.96);
         d.PushTransform(new ScaleTransform(1,1-rest*.13));
-        d.PushTransform(new RotateTransform(rest*5+glance*.8+rush*4,50,49));
-        Cat(d,Sleeping || Yawn || (!bouncing && !Wake && (uint)Now%3600<140),Petting || (!Wake && (bounce>.35 || Frenzy)),glance,Wake,Skin,Hat,LookY,Yawn);
+        d.PushTransform(new RotateTransform(rest*5+glance*.8+rush*4+MoodTilt,50,49));
+        Cat(d,Sleeping || Yawn || (!bouncing && !Wake && (uint)Now%3600<140),MoodHappy || Petting || (!Wake && (bounce>.35 || Frenzy)),glance,Wake,Skin,Hat,LookY,Yawn,MoodFace);
         d.Pop(); d.Pop();
         d.Pop();
         Box(d,rose,19,83,94,26,8,cocoa,2.6);
@@ -293,7 +349,7 @@ internal sealed partial class PanelView : FrameworkElement
             Path(d,"M-4 9 L-4 6 M4 9 L4 6",null,edge,1.6);
             d.Pop();
         }
-        Star(d,11,30-bounce*6,.78,gold);
+        if(mood==WordMood.None)Star(d,11,30-bounce*6,.78,gold);
         if(Sleeping)
         {
             for(int i=0;i<3;i++)
@@ -310,7 +366,7 @@ internal sealed partial class PanelView : FrameworkElement
             Label(d,this,"!",0,0,18,cocoa,14);
             d.Pop();
         }
-        else Star(d,118,19-bounce*4,.87,gold);
+        else if(mood==WordMood.None)Star(d,118,19-bounce*4,.87,gold);
         if(Frenzy)
         {
             if(Effects) Fire(d);
@@ -379,14 +435,15 @@ internal sealed partial class PanelView : FrameworkElement
         {
             internal int Born, Count;
             internal string Value;
-            internal bool Letters;
-            internal double Rise, X;
+            internal bool Letters,Chinese,Extended;
+            internal double Rise, StartRise, X;
             internal Brush Fill;
             internal FormattedText Text;
         }
         internal readonly List<Bubble> Items = new List<Bubble>();
         int now, sequence;
-        internal bool Mini, IsMouse, Effects=true;
+        internal bool Mini, IsMouse, Effects=true,JoinChinese=true,Preview;
+        internal int MotionStyle;
         internal string Current="";
         internal int CurrentCount=1, Pulse, Lifetime=3300;
         internal double AnchorX=166;
@@ -415,6 +472,38 @@ internal sealed partial class PanelView : FrameworkElement
         }
         static readonly Brush[] palette = { blush,vanilla,lilac };
         internal void Clear() { Items.Clear(); Current=lastCount="";live=null; CurrentCount=1; InvalidateVisual(); }
+        internal void BreakPhrase()
+        {
+            if(Items.Count!=0)Items[0].Chinese=false;
+        }
+        internal string AddChinese(string text,int time)
+        {
+            if(JoinChinese && Items.Count!=0 && Items[0].Chinese){
+                var last=Items[0];
+                int gap=unchecked(time-last.Born);
+                if(gap>=0 && gap<=1200 && gap<Lifetime &&
+                    "。！？；.!?;".IndexOf(last.Value[last.Value.Length-1])<0 &&
+                    new StringInfo(last.Value+text).LengthInTextElements<=10){
+                    // Retain the same position and colour when a phrase grows.
+                    last.Extended=true;
+                    last.Value+=text;
+                    last.Text=MakeText(last.Value);
+                    last.Born=time;
+                    last.StartRise=Math.Min(110,last.Rise);
+                    Tick(time);
+                    return last.Value;
+                }
+            }
+            // Keep long phrases legible and avoid splitting surrogate pairs.
+            var phrase=new StringInfo(text);
+            int length=phrase.LengthInTextElements;
+            for(int i=0;i<length && i<60;i+=10){
+                string line=phrase.SubstringByTextElements(i,Math.Min(10,length-i));
+                Add(i==50 && length>60?line+"…":line,false,time);
+                Items[0].Chinese=length<=10;
+            }
+            return text;
+        }
         internal void Add(string value, bool mouse, int time, int count=1, bool letters=false)
         {
             if (Items.Count>=6) Items.RemoveAt(Items.Count-1);
@@ -445,7 +534,8 @@ internal sealed partial class PanelView : FrameworkElement
             {
                 Bubble item=Items[i];
                 int age=unchecked(time-item.Born);
-                item.Rise=Math.Max(floor,age*191.4/Lifetime+20*Smooth(age/290.0));
+                double path=age*191.4/Lifetime+20*Smooth(age/290.0);
+                item.Rise=Math.Max(floor,item.StartRise+path*(1-item.StartRise/211.4));
                 if (age>=Lifetime || item.Rise>=244)
                 {
                     Items.RemoveRange(i,Items.Count-i);
@@ -462,12 +552,35 @@ internal sealed partial class PanelView : FrameworkElement
                 var item=Items[i];
                 int age=unchecked(now-item.Born);
                 double fade=Math.Max(Smooth((age/(double)Lifetime-.43)/.57),Smooth((item.Rise-177)/67));
-                double alpha=Smooth((age-45)/100.0)*(1-fade);
+                double alpha=(item.Extended?1:Smooth((age-45)/100.0))*(1-fade);
                 if (alpha<=.001) continue;
                 double w=Math.Min(246,Math.Max(72,item.Text.Width+56));
-                double x=Math.Max(w/2+8,Math.Min(ActualWidth-w/2-15,AnchorX+item.X+5*Math.Sin(age*.003)));
-                double y=ActualHeight-(Mini?70:22)-item.Rise;
-                double scale=(.72+.28*Smooth(age/160.0)+.05*Math.Sin(Math.PI*Smooth(age/290.0)))*(1-.32*fade);
+                double progress=Unit(age/(double)Lifetime);
+                double offset=item.X+5*Math.Sin(age*.003);
+                if(MotionStyle==2)offset=Math.Sign(item.X)*(10+88*Smooth(progress)) + 10*Math.Sin(8*progress);
+                if(Preview && Items.Count>1)offset=Math.Sign(item.X)*Math.Max(62,Math.Abs(offset));
+                double x=ClampTo((Preview?ActualWidth*.5:AnchorX)+offset,w/2+8,ActualWidth-w/2-15);
+                double y=Preview?ActualHeight-106-item.Rise*.24:ActualHeight-(Mini?70:22)-item.Rise;
+                double scale=((item.Extended?1:.72+.28*Smooth(age/160.0))+.05*Math.Sin(Math.PI*Smooth(age/290.0)))*(1-.32*fade);
+                if(MotionStyle==1){
+                    double hop=Math.Abs(Math.Sin(age*.009))*Math.Exp(-age/720.0);
+                    y-=(Preview?11:26)*hop;
+                    scale+=.09*hop;
+                }
+                if(MotionStyle==3)scale*=1+.14*Math.Sin(Math.PI*Unit((progress-.38)/.32));
+                if(MotionStyle==3 && Effects){
+                    double burst=Unit((progress-.48)/.47);
+                    if(burst>0 && burst<1){
+                        d.PushOpacity(Math.Sin(burst*Math.PI));
+                        for(int n=0;n<12;n++){
+                            double angle=n*Math.PI/6+item.X;
+                            double radius=(1-Math.Pow(1-burst,3))*(n%2==0?1:.74);
+                            Star(d,x+Math.Cos(angle)*radius*(w/2+43),y+Math.Sin(angle)*radius*(Preview?27:54)+burst*burst*15,
+                                .32+.46*(1-burst),n%3==0?gold:n%3==1?pink:mint);
+                        }
+                        d.Pop();
+                    }
+                }
                 d.PushOpacity(alpha);
                 At(d,x,y,scale);
                 Box(d,shadow,-w/2+1,-14,w,35,17.5);
@@ -477,7 +590,7 @@ internal sealed partial class PanelView : FrameworkElement
                 d.DrawText(item.Text,new Point(-item.Text.Width/2,-item.Text.Height/2));
                 d.Pop();
                 Star(d,w/2+5,-10,.62,gold);
-                if(Effects && fade>.12)
+                if(Effects && MotionStyle!=3 && fade>.12)
                 {
                     double spread=(fade-.12)*35;
                     Star(d,-w*.45-spread,-7-spread*.36,.72,blush);

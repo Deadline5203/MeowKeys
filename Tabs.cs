@@ -3,16 +3,113 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 internal sealed partial class KeyView
 {
+    PanelView samplePet;
+    DispatcherTimer sampleTimer;
+    int sampleIndex,sampleStart;
+    bool sampleSecond;
+    static readonly string[] Examples={"我爱你","哈哈哈","摸摸"};
+    void ApplyBubbles(PanelView pet)
+    {
+        pet.WordEffects=prefs.WordEffects;
+        pet.FollowPointer=prefs.FollowPointer;
+        pet.Trail.JoinChinese=prefs.JoinChinese;
+        pet.Trail.MotionStyle=prefs.BubbleMotion;
+        pet.Trail.Lifetime=prefs.Life*100;
+        pet.Trail.Theme=prefs.Theme;
+        pet.Trail.FaceIndex=prefs.TypefaceId;
+        pet.Trail.TextSize=prefs.PointSize;
+    }
+    void InitBubbleStudio()
+    {
+        Field<Button>("goInput").Click+=delegate{SelectPage(2);};
+        var stage=Field<Grid>("stage");
+        samplePet=new PanelView{Mini=true,Width=148,Height=122,VerticalAlignment=VerticalAlignment.Bottom,
+            HorizontalAlignment=HorizontalAlignment.Center,LayoutTransform=new ScaleTransform(.78,.78),IsHitTestVisible=false};
+        samplePet.Trail.Preview=true;
+        samplePet.Trail.IsHitTestVisible=false;
+        stage.Children.Add(samplePet);
+        stage.Children.Add(samplePet.Trail);
+        sampleTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
+        sampleTimer.Tick+=StepExample;
+        stage.IsVisibleChanged+=delegate{
+            if(sampleTimer==null)return;
+            if(stage.IsVisible){ ReplayExample();sampleTimer.Start(); }
+            else sampleTimer.Stop();
+        };
+        for(int n=0;n<4;n++){
+            int i=n;
+            Field<Button>("motion"+i).Click+=delegate{prefs.BubbleMotion=i;Change();};
+            if(i<3)Field<Button>("sample"+i).Click+=delegate{
+                sampleIndex=i;RefreshForm();
+            };
+        }
+        foreach(string id in new[]{"joinChinese","wordEffects","followPointer"}){
+            Field<CheckBox>(id).Click+=delegate{
+                prefs.JoinChinese=Field<CheckBox>("joinChinese").IsChecked==true;
+                prefs.WordEffects=Field<CheckBox>("wordEffects").IsChecked==true;
+                prefs.FollowPointer=Field<CheckBox>("followPointer").IsChecked==true;
+                Change();
+            };
+        }
+    }
+    void StopBubbleStudio()
+    {
+        sampleTimer.Stop();
+        sampleTimer.Tick-=StepExample;
+        sampleTimer=null;samplePet=null;
+    }
+    void RefreshBubbleStudio(Brush on,Brush off)
+    {
+        for(int i=0;i<4;i++){
+            Field<Button>("motion"+i).Background=i==prefs.BubbleMotion?on:off;
+            if(i<3)Field<Button>("sample"+i).Background=i==sampleIndex?PanelView.Ink("BEEFE3"):off;
+        }
+        Field<CheckBox>("joinChinese").IsChecked=prefs.JoinChinese;
+        Field<CheckBox>("wordEffects").IsChecked=prefs.WordEffects;
+        Field<CheckBox>("followPointer").IsChecked=prefs.FollowPointer;
+        Field<CheckBox>("joinChinese").IsEnabled=Field<CheckBox>("wordEffects").IsEnabled=
+            prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game;
+        Field<CheckBox>("followPointer").IsEnabled=!prefs.Game;
+        Field<TextBlock>("bubbleHint").Text=prefs.BubbleMotion==3 && !prefs.Effects?"开启粒子特效即可显示烟花":
+            prefs.Game?"游戏模式不显示中文":!prefs.Keyboard || !prefs.ChineseBubbles?"中文上屏未开启，仅播放示例":
+            (prefs.JoinChinese?"连续合并":"分词显示")+"  ·  "+(prefs.WordEffects?"表情已开启":"表情已关闭");
+        if(samplePet!=null && samplePet.IsVisible)ReplayExample();
+    }
+    void ReplayExample()
+    {
+        samplePet.Clear();
+        ApplyBubbles(samplePet);
+        samplePet.Skin=prefs.Skin; samplePet.Hat=prefs.Hat;
+        samplePet.Effects=samplePet.Trail.Effects=prefs.Effects;
+        sampleStart=Environment.TickCount;
+        sampleSecond=sampleIndex!=0;
+        samplePet.Animate(sampleStart,false);
+        samplePet.Composition(false,sampleSecond?Examples[sampleIndex]:"我",sampleStart);
+    }
+    void StepExample(object sender,EventArgs e)
+    {
+        if(samplePet==null)return;
+        int now=Environment.TickCount, age=unchecked(now-sampleStart);
+        if(age>samplePet.Trail.Lifetime+(sampleIndex==0?850:300)){ReplayExample();return;}
+        if(!sampleSecond && age>=550){
+            samplePet.Composition(false,"爱你",now);
+            sampleSecond=true;
+        }
+        Point pos=System.Windows.Input.Mouse.GetPosition(samplePet);
+        samplePet.AimAt(pos.X-74,pos.Y-53,.033);
+        samplePet.Animate(now,false);
+    }
     static readonly string[] Finishes={"蜜桃奶油","薄荷汽水","香芋牛奶","晴空蓝"};
     static readonly string[] ShellSwatches={"FFCCBB","B7EFE0","DCD0FF","D8E6FF"};
     int tabIndex;
     void SelectPage(int page)
     {
         tabIndex=page;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<5;i++){
             Field<StackPanel>("section"+i).Visibility=i==page?Visibility.Visible:Visibility.Collapsed;
             var b=Field<Button>("page"+i);
             b.Background=i==page?PanelView.Ink("69433F"):Brushes.Transparent;
@@ -40,8 +137,8 @@ internal sealed partial class KeyView
         for(int n=0;n<5;n++){
             int i=n;
             Field<Button>("light"+i).Click+=delegate{prefs.Light=i;ShowBoard();};
-            if(i==4)continue;
             Field<Button>("page"+i).Click+=delegate{SelectPage(i);};
+            if(i==4)continue;
             Field<Button>("layout"+i).Click+=delegate{prefs.Layout=i;ShowBoard();};
             var b=new Button{Background=PanelView.Ink(ShellSwatches[i]),FontSize=13,Margin=new Thickness(3),Padding=new Thickness(0,10,0,10)};
             b.Click+=delegate{Buy(i);};Field<UniformGrid>("goods").Children.Add(b);

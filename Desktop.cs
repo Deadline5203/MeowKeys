@@ -65,7 +65,7 @@ internal sealed partial class KeyView
             pin.Text=locked?"解除锁定":"锁定并穿透";
         };
         trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(KeyView).Assembly.Location);
-        tray=new Forms.NotifyIcon{Icon=trayIcon,Text="喵爪键显 3.3 · 双击打开设置",ContextMenuStrip=menu,Visible=true};
+        tray=new Forms.NotifyIcon{Icon=trayIcon,Text="喵爪键显 3.4 · 双击打开设置",ContextMenuStrip=menu,Visible=true};
         tray.DoubleClick+=delegate {OpenOptions();};
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnScreensChanged;
     }

@@ -129,7 +129,8 @@ internal sealed partial class PanelView
         double look=hands==0?LookX:ClampTo((aim/hands-Center)*.055,-3.6,3.6);
         pupilX+=(look-pupilX)*(1-Math.Exp(-dt/65.0));
         pupilY+=((hands==0?LookY:2.3)-pupilY)*(1-Math.Exp(-dt/70.0));
-        bool active=moving || Math.Abs(old-lean)>.05 || ActiveFace || PoseActive || feedingNow || Petting;
+        bool following=hands==0 && !Sleeping && Math.Abs(pupilX-look)+Math.Abs(pupilY-LookY)>.12;
+        bool active=moving || following || Math.Abs(old-lean)>.05 || ActiveFace || PoseActive || feedingNow || Petting;
         int period=active?15:(waves.Count>0 || Light>=2 && Bright>0 && !Sleeping)?(Eco?33:20):Sleeping?130:Eco?72:42;
         if(unchecked(now-lastAction)>=period || unchecked(now-lastAction)<0 || lastAction==0){
             lastAction=now;InvalidateVisual();
@@ -191,13 +192,13 @@ internal sealed partial class PanelView
         bool groom=pose==1 && wave>.01;
         double stretch=pose==2?wave:0;
         double tilt=pose==4?wave*11:0;
-        int face=ActiveFace?Reaction:0;
+        int face=mood!=WordMood.None?MoodFace:ActiveFace?Reaction:0;
         bool feed=feedingNow && !Paused;
         double eat=feed?Math.Sin(unchecked(Now-feeding)*.021):0;
         double nod=Math.Sin(Now*.0038)*1.35+(face==4?Math.Sin(Unit(unchecked(Now-LastStroke)/520.0)*Math.PI)*6:0);
         double skullX=BoardCenter+drift;
-        double sway=ClampTo(drift*.11,-11,11)+tilt+(Petting?-8:groom?-10:0);
-        double bob=10+4*bounce+nod+(Sleeping?15:0)-stretch*4+eat*2;
+        double sway=ClampTo(drift*.11,-11,11)+tilt+(Petting?-8:groom?-10:0)+MoodTilt;
+        double bob=10+4*bounce+nod+(Sleeping?15:0)-stretch*4+eat*2+MoodBob;
         if(!Paused && Skin!=4){
             double tailSpace=BoardWidth-skullX;
             bool flip=LayoutKind==3 && BoardCenter>=111;
@@ -216,11 +217,12 @@ internal sealed partial class PanelView
         double ear=pose==5?wave*Math.Sin(6*Math.PI*t)*.05:0;
         d.PushTransform(new ScaleTransform(1+ear,1-ear,50,68));
         bool wink=(uint)Now%3620<116 || (pose==3 && wave>.6);
-        Cat(d,Sleeping || Yawn || stretch>.25 || wink,feed || groom || Petting || face==4 || (face==0 && bounce>.4),
+        Cat(d,Sleeping || Yawn || stretch>.25 || wink,MoodHappy || feed || groom || Petting || face==4 || (face==0 && bounce>.4),
             pupilX,Wake,Skin,Hat,pupilY,Yawn,face);
         if(groom || feed)Oval(d,pink,50,64,4,4+Math.Sin(Now*.016)*2,cocoa,1.4);
         d.Pop();d.Pop();d.Pop();
-        if(Effects){
+        if(mood!=WordMood.None)DrawMood(d,skullX,38+nod,68);
+        else if(Effects){
             if(skullX>79)Star(d,skullX-72,45+nod,.83,gold);
             if(BoardWidth-skullX>81)Star(d,skullX+74,27-nod,.72,face==3?pink:gold);
         }

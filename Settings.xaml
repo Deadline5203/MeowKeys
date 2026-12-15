@@ -39,7 +39,7 @@
    <DockPanel x:Name="heading" Background="Transparent" Margin="0,0,0,14">
     <Button DockPanel.Dock="Right" x:Name="done" Content="完成" Background="#BEEFE3" FontWeight="Bold" IsCancel="True"/>
     <TextBlock FontSize="18" FontWeight="Bold" Text="喵爪键显" Margin="2,0,9,0" />
-    <TextBlock Foreground="#99665E" FontSize="13">3.3</TextBlock>
+    <TextBlock Foreground="#99665E" FontSize="13">3.4</TextBlock>
    </DockPanel>
    <UniformGrid Columns="5">
     <Button x:Name="board" Content="迷你键盘" Padding="1,7" Margin="0,0,3,0"/>
@@ -50,10 +50,13 @@
    </UniformGrid>
    <TextBlock x:Name="modeHint" FontSize="12" TextWrapping="Wrap" Foreground="#895246" Margin="3,8,0,10"/>
    <Border Background="#F5E5D9" CornerRadius="15" Padding="3" Margin="0,3,0,10">
-    <UniformGrid Columns="4"><Button x:Name="page0" Content="键盘与灯效" Padding="1,8" FontSize="13" Margin="2,0"/>
-<Button x:Name="page1" Content="我的宠物" Padding="1,8" FontSize="13" Margin="2,0"/>
-<Button x:Name="page2" Content="输入与快捷键" Padding="1,8" FontSize="13" Margin="2,0"/>
-<Button x:Name="page3" Content="小鱼干铺" Padding="1,8" FontSize="13" Margin="2,0"/></UniformGrid>
+    <UniformGrid Columns="5">
+     <Button x:Name="page0" Content="键盘与灯效" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page1" Content="我的宠物" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page4" Content="飘字互动" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page2" Content="输入与快捷键" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page3" Content="小鱼干铺" Padding="1,8" FontSize="12"/>
+    </UniformGrid>
    </Border>
   </StackPanel>
   <StackPanel DockPanel.Dock="Bottom">
@@ -160,6 +163,44 @@
     </StackPanel>
    </Border>
   </StackPanel>
+  <StackPanel x:Name="section4" Visibility="Collapsed">
+   <Border Background="#FFFEF9" Padding="12" CornerRadius="14" Margin="0,0,0,10">
+    <StackPanel>
+     <DockPanel Margin="3,0,3,8">
+      <TextBlock FontWeight="Bold">飘字预览</TextBlock>
+      <TextBlock FontSize="12" Foreground="#895246" TextAlignment="Right">示例文字 · 选择下方短语试播</TextBlock>
+     </DockPanel>
+     <Border CornerRadius="12" Background="#FFF1E5">
+      <Grid Height="166" x:Name="stage" ClipToBounds="True">
+       <Ellipse Width="116" Height="10" Fill="#21AD7758" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
+       <TextBlock Margin="18,0,0,22" VerticalAlignment="Bottom" Foreground="#CA8853" FontSize="20">✦</TextBlock>
+       <TextBlock Margin="0,0,23,49" HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="#DA8F88" FontSize="17">✦</TextBlock>
+      </Grid>
+     </Border>
+     <UniformGrid Columns="3" Margin="0,6,0,6">
+      <Button x:Name="sample0" Content="我爱你" Margin="2" Padding="2,5"/>
+      <Button x:Name="sample1" Content="哈哈哈" Margin="2" Padding="2,5"/>
+      <Button x:Name="sample2" Content="摸摸" Margin="2" Padding="2,5"/>
+     </UniformGrid>
+     <UniformGrid Columns="4" Margin="0,0,0,6" TextElement.FontSize="13">
+      <Button x:Name="motion0" Content="轻飘" Padding="2,6" Margin="2"/>
+      <Button x:Name="motion1" Content="弹跳" Padding="2,6" Margin="2"/>
+      <Button x:Name="motion2" Content="左右散落" Padding="2,6" Margin="2"/>
+      <Button x:Name="motion3" Content="烟花" Padding="2,6" Margin="2" ToolTip="开启粒子特效后，气泡消散时绽放烟花"/>
+     </UniformGrid>
+     <DockPanel Margin="2,2,2,4">
+      <ComboBox x:Name="color" Width="86" Margin="0,0,6,0"/>
+      <ComboBox x:Name="font" Width="108" Margin="0,0,6,0"/>
+      <ComboBox x:Name="point" Width="61" Margin="0,0,6,0"/>
+      <Border x:Name="swatch" CornerRadius="12" Height="30"><TextBlock x:Name="demo" TextAlignment="Center" Text="hua"/></Border>
+     </DockPanel>
+     <DockPanel Margin="4,8,2,0">
+      <Button x:Name="goInput" DockPanel.Dock="Right" Content="输入设置 →" FontSize="12" Padding="9,5" Background="#F5E5D9"/>
+      <TextBlock x:Name="bubbleHint" Foreground="#895246" FontSize="12"/>
+     </DockPanel>
+    </StackPanel>
+   </Border>
+  </StackPanel>
   <StackPanel x:Name="section2" Visibility="Collapsed">
    <Border Background="#FFFEF9" Padding="12" CornerRadius="14">
     <StackPanel>
@@ -176,14 +217,16 @@
     <CheckBox x:Name="letters" FontSize="13" VerticalContentAlignment="Center" Foreground="#513334" Width="123" ToolTip="相隔半秒内的英文字母按顺序连显，最多 12 个。快捷键单独显示。">字母连显</CheckBox>
     <CheckBox x:Name="lockCat" FontSize="13" VerticalContentAlignment="Center" Foreground="#513334">锁定位置并开启鼠标穿透</CheckBox>
    </DockPanel>
-   <Expander IsExpanded="True" x:Name="advanced" Header="气泡样式与快捷键" Foreground="#613C39" FontSize="13" Margin="2,9,2,3">
+   <UniformGrid Columns="2" TextElement.FontSize="13" Margin="4,4,0,2">
+    <CheckBox x:Name="chinese" Margin="0,4">中文上屏飘字</CheckBox>
+    <CheckBox x:Name="joinChinese" Margin="0,4" ToolTip="间隔 1.2 秒内连续选词会合并显示，每泡最多 10 个字">中文连续合并</CheckBox>
+    <CheckBox x:Name="wordEffects" Margin="0,4" ToolTip="爱你、喜欢你、哈哈、摸摸会触发小表情">关键词表情</CheckBox>
+    <CheckBox x:Name="followPointer" Margin="0,4" ToolTip="空闲时看向鼠标，敲键时优先看向猫爪">视线跟随鼠标</CheckBox>
+   </UniformGrid>
+   <TextBlock x:Name="imeStatus" FontSize="12" Foreground="#407168" Margin="4,3,4,1" TextWrapping="Wrap"/>
+   <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#895246" Margin="4,2,4,4">在支持的输入框中，选词后飘出「你好」。不支持时仍显示按键。需开启显示键盘，游戏模式下停用。</TextBlock>
+   <Expander IsExpanded="True" x:Name="advanced" Header="自定义快捷键" Foreground="#613C39" FontSize="13" Margin="2,9,2,3">
     <StackPanel Margin="0,8,0,0">
-     <DockPanel>
-      <ComboBox x:Name="color" Width="86" Margin="0,0,6,0"/>
-      <ComboBox x:Name="font" Width="108" Margin="0,0,6,0"/>
-      <ComboBox x:Name="point" Width="61" Margin="0,0,6,0"/>
-      <Border x:Name="swatch" CornerRadius="12" Height="30"><TextBlock x:Name="demo" TextAlignment="Center" Text="hua"/></Border>
-     </DockPanel>
      <DockPanel Margin="0,10,0,3">
       <TextBlock Text="Ctrl + Alt +" Margin="0,0,6,0"/>
       <TextBlock Text="暂停" Margin="0,0,6,0"/>
