@@ -1,0 +1,225 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="喵爪键显 · 设置" Width="452" Height="640" WindowStyle="None" ResizeMode="NoResize"
+ Background="Transparent" AllowsTransparency="True" Topmost="True" ShowInTaskbar="False"
+ FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#513334" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#F8E6D6"/>
+   <Setter Property="Foreground" Value="#513334"/>
+   <Setter Property="Padding" Value="12,7"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="12" x:Name="plate">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".72"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".5"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="plate" Property="Opacity" Value=".5"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style TargetType="Slider">
+   <Setter Property="IsSnapToTickEnabled" Value="True"/>
+   <Setter Property="IsMoveToPointEnabled" Value="True"/>
+   <Setter Property="TickFrequency" Value="5"/>
+   <Setter Property="Margin" Value="4,0,8,0"/>
+  </Style>
+ </Window.Resources>
+ <Border Background="#FFF7E9" BorderBrush="#613C39" BorderThickness="2" CornerRadius="23" Padding="18,14,18,17">
+
+  <DockPanel>
+  <StackPanel DockPanel.Dock="Top">
+   <DockPanel x:Name="heading" Background="Transparent" Margin="0,0,0,14">
+    <Button DockPanel.Dock="Right" x:Name="done" Content="完成" Background="#BEEFE3" FontWeight="Bold" IsCancel="True"/>
+    <TextBlock FontSize="18" FontWeight="Bold" Text="喵爪键显" Margin="2,0,9,0" />
+    <TextBlock Foreground="#99665E" FontSize="13">3.3</TextBlock>
+   </DockPanel>
+   <UniformGrid Columns="5">
+    <Button x:Name="board" Content="迷你键盘" Padding="1,7" Margin="0,0,3,0"/>
+    <Button x:Name="mini" Content="极简" Margin="0,0,3,0"/>
+    <Button x:Name="standard" Content="标准" Margin="3,0"/>
+    <Button x:Name="roam" Content="漫游" Margin="3,0"/>
+    <Button x:Name="game" Content="游戏" Margin="3,0,0,0"/>
+   </UniformGrid>
+   <TextBlock x:Name="modeHint" FontSize="12" TextWrapping="Wrap" Foreground="#895246" Margin="3,8,0,10"/>
+   <Border Background="#F5E5D9" CornerRadius="15" Padding="3" Margin="0,3,0,10">
+    <UniformGrid Columns="4"><Button x:Name="page0" Content="键盘与灯效" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="page1" Content="我的宠物" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="page2" Content="输入与快捷键" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="page3" Content="小鱼干铺" Padding="1,8" FontSize="13" Margin="2,0"/></UniformGrid>
+   </Border>
+  </StackPanel>
+  <StackPanel DockPanel.Dock="Bottom">
+   <TextBlock x:Name="error" TextWrapping="Wrap" Foreground="#A12D29" FontSize="12" Margin="3,0,0,6" Visibility="Collapsed"/>
+   <Border Background="#ECD6C6" Height="1" Margin="0,2,0,12"/>
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="quit" Content="退出" Foreground="#953942" Background="#FFDEE0" />
+    <Button x:Name="reset" Content="恢复默认" Margin="0,0,8,0"/>
+    <Button x:Name="pause" Content="暂停显示" Margin="0,0,8,0"/>
+   </DockPanel>
+  </StackPanel>
+  <ScrollViewer x:Name="pages" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <StackPanel>
+  <StackPanel x:Name="section0">
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="12">
+    <StackPanel>
+     <DockPanel Margin="2,0,2,8">
+      <TextBlock FontWeight="Bold">键盘布局</TextBlock>
+      <TextBlock x:Name="footprint" FontSize="12" Foreground="#895246" TextAlignment="Right"/>
+     </DockPanel>
+     <UniformGrid Columns="4"><Button x:Name="layout0" Content="104 键" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="layout1" Content="87 键" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="layout2" Content="68 键" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="layout3" Content="WASD" Padding="1,8" FontSize="13" Margin="2,0"/></UniformGrid>
+     <TextBlock FontWeight="Bold" Margin="2,14,2,8">键帽灯效</TextBlock>
+     <UniformGrid Columns="5"><Button x:Name="light0" Content="单键" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="light1" Content="水波" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="light2" Content="彩虹" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="light3" Content="呼吸" Padding="1,8" FontSize="13" Margin="2,0"/>
+<Button x:Name="light4" Content="火焰" Padding="1,8" FontSize="13" Margin="2,0"/></UniformGrid>
+     <DockPanel Margin="0,11,0,0">
+<TextBlock Width="48" FontSize="12">灯效亮度</TextBlock>
+<TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="brightValue"/>
+<Slider x:Name="bright" Minimum="0" Maximum="100" TickFrequency="1"/>
+</DockPanel>
+     <DockPanel Margin="0,11,0,0">
+<TextBlock Width="48" FontSize="12">灯效速度</TextBlock>
+<TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="tempoValue"/>
+<Slider x:Name="tempo" Minimum="50" Maximum="200" TickFrequency="5"/>
+</DockPanel>
+    </StackPanel>
+   </Border>
+   <Border CornerRadius="14" Background="#FFFEF9" Padding="12" Margin="0,12,0,10">
+    <StackPanel>
+     <DockPanel Margin="0,2,0,12">
+      <TextBlock Width="48" FontSize="12">整体大小</TextBlock>
+      <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="sizeValue"/>
+      <Slider x:Name="size" Minimum="60" Maximum="200" />
+     </DockPanel>
+     <DockPanel x:Name="deckRow" Margin="0,0,0,12" ToolTip="仅缩放键盘和鼠标，保留猫咪和气泡大小">
+      <TextBlock Width="48" FontSize="12">键盘大小</TextBlock>
+      <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="deckValue"/>
+      <Slider x:Name="deck" Minimum="60" Maximum="100"/>
+     </DockPanel>
+     <DockPanel Margin="0,0,0,12">
+      <TextBlock Width="48" FontSize="12">不透明度</TextBlock>
+      <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="alphaValue"/>
+      <Slider x:Name="alpha" Minimum="30" Maximum="100"/>
+     </DockPanel>
+     <DockPanel>
+      <TextBlock Width="48" FontSize="12">飘字时长</TextBlock>
+      <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" x:Name="lifeValue"/>
+      <Slider x:Name="life" Minimum="15" Maximum="60" TickFrequency="1"/>
+     </DockPanel>
+    </StackPanel>
+   </Border>
+   <UniformGrid Columns="2" Margin="4,0">
+    <CheckBox x:Name="eco" FontSize="13" VerticalContentAlignment="Center" ToolTip="降低键盘待机和环境灯的重绘频率">空闲时省电</CheckBox>
+    <CheckBox x:Name="autoFade" FontSize="13" VerticalContentAlignment="Center" ToolTip="鼠标移到宠物上时降低不透明度，移开后恢复。锁定穿透时不生效">鼠标悬停时淡化</CheckBox>
+   </UniformGrid>
+  </StackPanel>
+  <StackPanel x:Name="section1" Visibility="Collapsed">
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="12" Margin="0,0,0,10">
+    <StackPanel>
+     <DockPanel>
+      <Button x:Name="rename" Content="改名" Padding="10,5" DockPanel.Dock="Right"/>
+      <TextBlock x:Name="petName" FontSize="16" FontWeight="Bold" Width="148" TextTrimming="CharacterEllipsis"/>
+      <TextBox x:Name="petInput" MaxLength="8" Padding="6,4" BorderBrush="#E6D3C3" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+     </DockPanel>
+     <TextBlock x:Name="feelings" Margin="0,10,0,9" Foreground="#835148" FontSize="13"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" x:Name="feed" Padding="12,6" Background="#BEEFE3"/>
+      <TextBlock x:Name="fish" FontWeight="Bold"/>
+     </DockPanel>
+    </StackPanel>
+   </Border>
+   <Border Background="#FFFDF7" CornerRadius="14" Padding="10">
+    <StackPanel>
+     <UniformGrid Columns="5" x:Name="skins"/>
+     <UniformGrid Columns="5" x:Name="hats" Margin="0,8,0,1"/>
+     <TextBlock x:Name="unlock" FontSize="12" Foreground="#895246" Margin="3,6,0,0"/>
+    </StackPanel>
+   </Border>
+   <Border Background="#FFE2D8" CornerRadius="14" Padding="12,9" Margin="0,10,0,0">
+    <StackPanel>
+     <DockPanel>
+      <TextBlock x:Name="level" FontWeight="Bold"/>
+      <TextBlock x:Name="xp" TextAlignment="Right" FontSize="12" Foreground="#78534B"/>
+     </DockPanel>
+     <Border CornerRadius="3" Background="#FFF9EF" Height="6" Margin="0,7,0,8">
+      <Border x:Name="progress" Background="#E87574" HorizontalAlignment="Left" CornerRadius="3"/>
+     </Border>
+     <UniformGrid Columns="3" x:Name="numbers"/>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+  <StackPanel x:Name="section2" Visibility="Collapsed">
+   <Border Background="#FFFEF9" Padding="12" CornerRadius="14">
+    <StackPanel>
+     <TextBlock FontWeight="Bold" Margin="3,0,0,9">显示与声音</TextBlock>
+     <UniformGrid Columns="3" Margin="4,0,0,5" TextElement.FontSize="13">
+    <CheckBox x:Name="keyboard" VerticalContentAlignment="Center" Margin="0,4">显示键盘</CheckBox>
+    <CheckBox x:Name="mouse" VerticalContentAlignment="Center" Margin="0,4">显示鼠标</CheckBox>
+    <CheckBox x:Name="merge" VerticalContentAlignment="Center" Margin="0,4">连击合并</CheckBox>
+    <CheckBox x:Name="effects" VerticalContentAlignment="Center" Margin="0,4">粒子特效</CheckBox>
+    <CheckBox x:Name="keysSound" VerticalContentAlignment="Center" Margin="0,4">机械键音</CheckBox>
+    <CheckBox x:Name="voice" VerticalContentAlignment="Center" Margin="0,4">摸头喵声</CheckBox>
+   </UniformGrid>
+   <DockPanel Margin="4,4,0,4">
+    <CheckBox x:Name="letters" FontSize="13" VerticalContentAlignment="Center" Foreground="#513334" Width="123" ToolTip="相隔半秒内的英文字母按顺序连显，最多 12 个。快捷键单独显示。">字母连显</CheckBox>
+    <CheckBox x:Name="lockCat" FontSize="13" VerticalContentAlignment="Center" Foreground="#513334">锁定位置并开启鼠标穿透</CheckBox>
+   </DockPanel>
+   <Expander IsExpanded="True" x:Name="advanced" Header="气泡样式与快捷键" Foreground="#613C39" FontSize="13" Margin="2,9,2,3">
+    <StackPanel Margin="0,8,0,0">
+     <DockPanel>
+      <ComboBox x:Name="color" Width="86" Margin="0,0,6,0"/>
+      <ComboBox x:Name="font" Width="108" Margin="0,0,6,0"/>
+      <ComboBox x:Name="point" Width="61" Margin="0,0,6,0"/>
+      <Border x:Name="swatch" CornerRadius="12" Height="30"><TextBlock x:Name="demo" TextAlignment="Center" Text="hua"/></Border>
+     </DockPanel>
+     <DockPanel Margin="0,10,0,3">
+      <TextBlock Text="Ctrl + Alt +" Margin="0,0,6,0"/>
+      <TextBlock Text="暂停" Margin="0,0,6,0"/>
+      <ComboBox x:Name="pauseKey" Width="65"/>
+      <TextBlock Text="锁定" Margin="12,0,6,0"/>
+      <ComboBox x:Name="lockKey" Width="65" HorizontalAlignment="Left"/>
+     </DockPanel>
+    </StackPanel>
+   </Expander>
+   <TextBlock x:Name="shortcuts" FontSize="12" Foreground="#90625C" Margin="3,3,0,9" TextWrapping="Wrap" LineHeight="19"/>
+    </StackPanel>
+   </Border>
+   <TextBlock TextWrapping="Wrap" Foreground="#895246" FontSize="12" Margin="6,14">连打字母显示 hua，快捷键显示 Ctrl + C。<LineBreak/>输入密码前请暂停，暂停会清空气泡。</TextBlock>
+  </StackPanel>
+  <StackPanel x:Name="section3" Visibility="Collapsed">
+   <Border CornerRadius="14" Background="#FFFEF9" Padding="12">
+    <StackPanel>
+     <DockPanel>
+      <TextBlock FontWeight="Bold">小鱼干铺</TextBlock>
+      <TextBlock x:Name="wallet" FontWeight="Bold" TextAlignment="Right" Foreground="#BA574D"/>
+     </DockPanel>
+     <TextBlock x:Name="income" Margin="0,7,0,12" FontSize="12" Foreground="#895246"/>
+     <UniformGrid x:Name="goods" Columns="2"/>
+     <Button x:Name="crown" Background="#FFE6A4" Margin="3,6,3,0"/>
+    </StackPanel>
+   </Border>
+   <Border Background="#FFE8DE" Padding="14,11" CornerRadius="14" Margin="0,12,0,0">
+    <StackPanel>
+     <TextBlock FontWeight="Bold" Margin="0,0,0,5">陪伴成就</TextBlock>
+     <TextBlock x:Name="badges" FontSize="13" LineHeight="23"/>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+  </StackPanel>
+  </ScrollViewer>
+  </DockPanel>
+ </Border>
+</Window>
+

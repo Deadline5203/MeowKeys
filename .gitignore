@@ -1,0 +1,21 @@
+# Personal settings, activity totals and pet progress
+MeowKeys.ini
+MeowKeys.stats
+MeowKeys.care
+MeowKeys.care.tmp
+
+# Build products, local backups and editor state
+*.exe
+*.pdb
+*.zip
+*.bak
+*.tmp
+*.log
+*.user
+bin/
+obj/
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
