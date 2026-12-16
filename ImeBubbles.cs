@@ -13,15 +13,28 @@ internal sealed class ImeBubbles : IFocusSink
     readonly Dispatcher dispatcher;
     readonly Action<bool,string> display;
     readonly Action<string> status;
+    readonly bool allowWeChat;
+    volatile WeChatCommit chat;
+    internal bool WeChatReady { get { return chat!=null && !stopped; } }
+    internal void TypingSignal(bool letter,bool confirm)
+    {
+        lock(changed){
+            var target=chat;
+            if(stopped || target==null || target.Version!=revision)return;
+            target.Signal(letter,confirm,Environment.TickCount);
+            changed.Set();
+        }
+    }
     readonly AutoResetEvent changed=new AutoResetEvent(true);
     volatile bool stopped;
     int revision;
 
-    internal ImeBubbles(Dispatcher dispatcher,Action<bool,string> display,Action<string> status=null)
+    internal ImeBubbles(Dispatcher dispatcher,Action<bool,string> display,Action<string> status=null,bool allowWeChat=false)
     {
         this.dispatcher=dispatcher;
         this.display=display;
         this.status=status;
+        this.allowWeChat=allowWeChat;
         var worker=new Thread(Watch){IsBackground=true,Name="MeowKeys IME"};
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
@@ -63,6 +76,47 @@ internal sealed class ImeBubbles : IFocusSink
         return Equals(kind,50004) || Equals(kind,50030) || true.Equals(editor.Property(HasTextEdit,true)) ||
             (Equals(kind,50020) && Equals(editor.Property(30024,true),"Chrome"));
     }
+    static bool IsWeixin(IEditor editor)
+    {
+        object pid=editor.Property(30002,true);
+        if(!(pid is int))return false;
+        try {
+            using(var process=System.Diagnostics.Process.GetProcessById((int)pid))
+                return string.Equals(process.ProcessName,"Weixin",StringComparison.OrdinalIgnoreCase);
+        }
+        catch(ArgumentException){return false;}
+        catch(InvalidOperationException){return false;}
+        catch(System.ComponentModel.Win32Exception){return false;}
+    }
+    static bool WeChatInput(IEditor editor)
+    {
+        return Equals(editor.Property(ControlType,true),50004) &&
+            (Equals(editor.Property(30012,true),"mmui::ChatInputField") ||
+             Equals(editor.Property(30011,true),"chat_input_field"));
+    }
+    void AttachChat(IAutomation3 ui,IEditor editor,int version)
+    {
+        try {
+            var selection=editor.Pattern(10014) as ITextSelection;
+            if(selection==null){
+                Report("微信未提供光标范围，保留按键显示");
+                return;
+            }
+            var target=new WeChatCommit(this,version,selection);
+            ui.AddEvent(WeChatCommit.Changed,editor,Element,IntPtr.Zero,target);
+            chat=target;
+            Report("微信聊天框已就绪，请用空格或数字选词");
+        }
+        catch(COMException){Report("微信未提供可用的光标或文字变更通知");}
+    }
+    void DetachChat(IAutomation3 ui,IEditor editor)
+    {
+        var prior=chat;
+        chat=null;
+        if(prior!=null){
+            try {ui.RemoveEvent(WeChatCommit.Changed,editor,prior);} catch(COMException){}
+        }
+    }
     void Watch()
     {
         IAutomation3 ui=null;
@@ -78,24 +132,39 @@ internal sealed class ImeBubbles : IFocusSink
                 if(stopped)break;
                 wait=Timeout.Infinite;
                 if(version==Volatile.Read(ref revision)){
+                    if(chat!=null){
+                        wait=chat.Step(editor,Environment.TickCount);
+                        continue;
+                    }
                     if(sink!=null && sink.CheckCommit(editor))wait=sink.NextCheck;
                     continue;
                 }
                 version=Volatile.Read(ref revision);
                 Publish(version,false,null);
+                DetachChat(ui,editor);
                 if(sink!=null){
                     try { ui.RemoveText(editor,sink); } catch(COMException) {}
                     sink=null;
                 }
                 try {
                     editor=ui.Focused();
-                    if(!Eligible(editor) || stopped || version!=Volatile.Read(ref revision))continue;
+                    if(editor==null || stopped || version!=Volatile.Read(ref revision))continue;
+                    bool weixin=allowWeChat && IsWeixin(editor);
+                    if(!Eligible(editor)){
+                        if(weixin)Report("微信未提供可用的编辑框，保留按键显示");
+                        continue;
+                    }
                     sink=new TextSink(this,version);
                     sink.Prepare(editor);
+                    // 微信的文字变更和输入法通知相互独立，任一接口失败都保留另一条路径。
+                    if(weixin && !sink.HasCompositionRange){
+                        if(WeChatInput(editor))AttachChat(ui,editor,version);
+                        else Report("未识别到微信聊天框，等待输入法通知");
+                    }
                     ui.AddText(editor,Element,Finalized,IntPtr.Zero,sink);
-                    ui.AddText(editor,Element,Composition,IntPtr.Zero,sink);
+                    if(chat==null)ui.AddText(editor,Element,Composition,IntPtr.Zero,sink);
                 }
-                catch(COMException) { Report("输入框已切换或无法订阅选词通知"); }
+                catch(COMException) { if(chat==null)Report("输入框已切换或无法订阅选词通知"); }
             }
         }
         catch(COMException) { /* UI Automation 3 is optional. */ }
@@ -103,6 +172,7 @@ internal sealed class ImeBubbles : IFocusSink
         finally {
             lock(changed){ stopped=true;changed.Dispose(); }
             if(ui!=null){
+                DetachChat(ui,editor);
                 try { if(sink!=null)ui.RemoveText(editor,sink); } catch(COMException) {}
                 try { ui.RemoveFocus(this); } catch(COMException) {}
             }
@@ -116,7 +186,7 @@ internal sealed class ImeBubbles : IFocusSink
         readonly int version;
         ITextEdit edit;
         ITextSelection selections;
-        bool chromium;
+        internal bool HasCompositionRange {get{return edit!=null;}}
         IImeRange anchor;
         int update, checkedUpdate, lastInput, candidateUpdate;
         string preedit, candidate;
@@ -130,8 +200,9 @@ internal sealed class ImeBubbles : IFocusSink
         internal TextSink(ImeBubbles owner,int version){this.owner=owner;this.version=version;}
         internal void Prepare(IEditor editor)
         {
-            chromium=Equals(editor.Property(30024,true),"Chrome");
-            if(!chromium)return;
+            // Use provider capabilities, including non-Chromium editors.
+            if(!Equals(editor.Property(30024,true),"Chrome") &&
+               !true.Equals(editor.Property(HasTextEdit,true)))return;
             try {
                 edit=editor.Pattern(10032) as ITextEdit;
                 // Chromium can reject GetSelection on the TextEdit interface.
@@ -147,13 +218,12 @@ internal sealed class ImeBubbles : IFocusSink
                 if(sender==null || !true.Equals(sender.Property(HasFocus,true)) ||
                     !false.Equals(sender.Property(IsPassword,true)))return;
                 if(kind==Composition){
-                    if(chromium && edit==null){
+                    if(edit==null){
                         owner.Report("输入框未提供选词范围，保留按键显示");
                         return;
                     }
                     owner.Report("正在选词，等待输入法确认");
                     owner.Publish(version,true,null);
-                    if(edit==null)return;
                     lock(owner.changed){
                         if(owner.stopped || version!=owner.revision)return;
                         preedit=strings!=null && strings.Length>0?strings[0]:null;
@@ -165,6 +235,7 @@ internal sealed class ImeBubbles : IFocusSink
                 }
                 else if(kind==Finalized){
                     lock(owner.changed){
+                        if(owner.chat!=null && owner.chat.Version==version)owner.chat.Cancel();
                         preedit=null;
                         tracking=false;
                         Interlocked.Increment(ref update);
@@ -258,6 +329,126 @@ internal sealed class ImeBubbles : IFocusSink
         }
     }
 
+    // A Qt text provider may report edits but no IME finalization. Only the
+    // opted-in Weixin chat editor gets this subscription. No key values are
+    // retained. The worker holds a collapsed caret, never a draft snapshot.
+    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+    internal sealed class WeChatCommit : IEditorEventSink
+    {
+        internal const int Changed=20015;
+        internal readonly int Version;
+        readonly ImeBubbles owner;
+        readonly ITextSelection selection;
+        IImeRange start;
+        int generation, lastLetter, confirmAt, changedAt;
+        bool typing, confirmed, edited;
+        internal WeChatCommit(ImeBubbles owner,int version,ITextSelection selection)
+        {
+            this.owner=owner; Version=version; this.selection=selection;
+        }
+        // Called under owner.changed. Never call a provider while holding it.
+        internal void Cancel()
+        {
+            generation++;
+            start=null;
+            typing=confirmed=edited=false;
+        }
+        internal void Signal(bool letter,bool confirm,int now)
+        {
+            if(letter){
+                if(confirmed || unchecked(now-lastLetter)>5000)Cancel();
+                lastLetter=now;
+                typing=true;
+            }
+            else if(confirm && typing && start!=null && unchecked(now-lastLetter)<=5000){
+                confirmed=true;
+                confirmAt=now;
+            }
+            else Cancel();
+        }
+        public void HandleEvent(IEditor sender,int eventId)
+        {
+            if(eventId!=Changed)return;
+            lock(owner.changed){
+                if(owner.stopped || owner.revision!=Version || !typing)return;
+                changedAt=Environment.TickCount;
+                edited=true;
+                if(confirmed)owner.changed.Set();
+            }
+        }
+        IImeRange Caret()
+        {
+            var list=selection.Selection();
+            if(list==null || list.Count()!=1)return null;
+            var caret=list.At(0);
+            return caret!=null && caret.CompareEndpoints(0,caret,1)==0?caret:null;
+        }
+        internal int Step(IEditor editor,int now)
+        {
+            int ticket;
+            IImeRange origin;
+            lock(owner.changed){
+                if(!typing || owner.stopped || owner.revision!=Version)return Timeout.Infinite;
+                ticket=generation;
+                origin=start;
+                if(!confirmed && origin!=null){
+                    int remaining=5000-unchecked(now-lastLetter);
+                    if(remaining>0)return remaining;
+                    Cancel();
+                    return Timeout.Infinite;
+                }
+                if(confirmed){
+                    int age=unchecked(now-confirmAt);
+                    if(age>450)return Finish(ticket,null,edited?"微信未返回新增文字范围":"微信未报告本次文字变更，保留按键显示");
+                    if(age<45 || !edited || unchecked(changedAt-confirmAt)<-100)return 50;
+                }
+            }
+            try {
+                if(!true.Equals(editor.Property(HasFocus,true)) || !false.Equals(editor.Property(IsPassword,true)))
+                    return Finish(ticket,null,null);
+                var caret=Caret();
+                if(caret==null)return Finish(ticket,null,"微信没有可用的单一光标");
+                if(origin==null){
+                    lock(owner.changed){
+                        if(ticket!=generation || owner.stopped || owner.revision!=Version)return Timeout.Infinite;
+                        start=caret;
+                    }
+                    return 5000;
+                }
+                if(origin.CompareEndpoints(0,caret,0)>=0)return 50;
+                origin.SetEndpoint(1,caret,0);
+                if(!true.Equals(editor.Property(HasFocus,true)) || !false.Equals(editor.Property(IsPassword,true)))
+                    return Finish(ticket,null,null);
+                lock(owner.changed){
+                    if(ticket!=generation || owner.stopped || owner.revision!=Version)return Timeout.Infinite;
+                }
+                string text=origin.Text(13);
+                if(String.IsNullOrEmpty(text))return 50;
+                // Reject long edits and mixed content, including links and digits.
+                if(text.Length>12 || !AllHan(text))
+                    return Finish(ticket,null,"微信本次未检测到短中文词组");
+                return Finish(ticket,text,"微信选词已显示");
+            }
+            catch(COMException){return Finish(ticket,null,"微信光标范围已失效");}
+        }
+        static bool AllHan(string text)
+        {
+            foreach(char c in text)
+                if(!(c>=0x3400 && c<=0x4dbf || c>=0x4e00 && c<=0x9fff))return false;
+            return true;
+        }
+        int Finish(int ticket,string text,string message)
+        {
+            lock(owner.changed){
+                if(ticket!=generation || owner.stopped || owner.revision!=Version)return Timeout.Infinite;
+                Cancel();
+                if(message!=null)owner.Report(message);
+                if(text!=null)owner.Publish(Version,false,text);
+                return Timeout.Infinite;
+            }
+        }
+    }
+
     internal static string Chinese(string text)
     {
         if(String.IsNullOrWhiteSpace(text))return null;
@@ -284,8 +475,10 @@ internal interface IAutomation3
     void Slot9(); void Slot10(); void Slot11(); void Slot12(); void Slot13(); void Slot14();
     void Slot15(); void Slot16(); void Slot17(); void Slot18(); void Slot19(); void Slot20();
     void Slot21(); void Slot22(); void Slot23(); void Slot24(); void Slot25(); void Slot26();
-    void Slot27(); void Slot28(); void Slot29(); void Slot30(); void Slot31(); void Slot32();
-    void Slot33(); void Slot34(); void Slot35(); void Slot36(); void Slot37(); void Slot38();
+    void Slot27(); void Slot28(); void Slot29(); void Slot30(); void Slot31();
+    void AddEvent(int eventId,IEditor editor,int scope,IntPtr cache,IEditorEventSink sink);
+    void RemoveEvent(int eventId,IEditor editor,IEditorEventSink sink);
+    void Slot34(); void Slot35(); void Slot36(); void Slot37(); void Slot38();
     void AddFocus(IntPtr cache,IFocusSink sink);
     void RemoveFocus(IFocusSink sink);
     void Slot41(); void Slot42(); void Slot43(); void Slot44(); void Slot45(); void Slot46();
@@ -339,6 +532,11 @@ internal interface IImeRange
 public interface IFocusSink
 {
     void FocusChanged(IntPtr sender);
+}
+[ComVisible(true), Guid("146C3C17-F12E-4E22-8C27-F894B9B79C69"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IEditorEventSink
+{
+    void HandleEvent(IEditor sender,int eventId);
 }
 [ComVisible(true), Guid("92FAA680-E704-4156-931A-E32D5BB38F3F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface ITextSink

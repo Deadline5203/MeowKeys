@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 internal sealed class Preferences
 {
-    internal bool Mini=true, Merge=true, JoinLetters=true, ChineseBubbles;
+    internal bool Mini=true, Merge=true, JoinLetters=true, ChineseBubbles, WeChatBubbles;
     internal bool JoinChinese=true, WordEffects=true, FollowPointer=true;
     internal int BubbleMotion;
     internal bool Board,Game,Roam,Keyboard=true,Mouse=true,Effects=true,Voice,KeysSound;
@@ -70,10 +70,11 @@ internal sealed class Preferences
                     case "Merge": p.Merge=bool.Parse(v); break;
                     case "JoinLetters": p.JoinLetters=bool.Parse(v); break;
                     case "ChineseBubbles": p.ChineseBubbles=bool.Parse(v); break;
+                    case "WeChatBubbles": p.WeChatBubbles=bool.Parse(v); break;
                     case "JoinChinese": p.JoinChinese=bool.Parse(v); break;
                     case "WordEffects": p.WordEffects=bool.Parse(v); break;
                     case "FollowPointer": p.FollowPointer=bool.Parse(v); break;
-                    case "BubbleMotion": p.BubbleMotion=Limit(v,0,3); break;
+                    case "BubbleMotion": p.BubbleMotion=Limit(v,0,4); break;
                     case "Scale": p.Scale=Limit(v,60,200); break;
                     case "Deck": p.Deck=Limit(v,60,100); break;
                     case "Alpha": p.Alpha=Limit(v,30,100); break;
@@ -96,7 +97,7 @@ internal sealed class Preferences
             var lines=new System.Collections.Generic.List<string> {
                 "Layout="+Layout,"Light="+Light,"Bright="+Bright,"Tempo="+Tempo,"Eco="+Eco,"AutoFade="+AutoFade,
                 "Mini="+Mini,"Merge="+Merge,"JoinLetters="+JoinLetters,"Scale="+Scale,"Deck="+Deck,"Alpha="+Alpha,"Life="+Life,
-                "ChineseBubbles="+ChineseBubbles,
+                "ChineseBubbles="+ChineseBubbles,"WeChatBubbles="+WeChatBubbles,
                 "JoinChinese="+JoinChinese,"WordEffects="+WordEffects,"FollowPointer="+FollowPointer,"BubbleMotion="+BubbleMotion,
                 "Board="+Board,"Game="+Game,"Roam="+Roam,"Keyboard="+Keyboard,"Mouse="+Mouse,"Effects="+Effects,
                 "Voice="+Voice,"KeysSound="+KeysSound,"Skin="+Skin,"Hat="+Hat,
@@ -232,6 +233,8 @@ internal sealed partial class KeyView
         Field<CheckBox>("letters").IsEnabled=!prefs.Game;
         Field<CheckBox>("chinese").IsChecked=prefs.ChineseBubbles;
         Field<CheckBox>("chinese").IsEnabled=prefs.Keyboard && !prefs.Game;
+        Field<CheckBox>("wechat").IsChecked=prefs.WeChatBubbles;
+        Field<CheckBox>("wechat").IsEnabled=prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game;
         Field<TextBlock>("imeStatus").Visibility=prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game?Visibility.Visible:Visibility.Collapsed;
         Field<TextBlock>("imeStatus").Text="上次识别 · "+lastImeStatus;
         Field<TextBlock>("demo").Text=prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game?"你好":"hua";
@@ -273,6 +276,8 @@ internal sealed partial class KeyView
         Field<Button>("done").Click+=delegate { form.Close(); };
         Field<Button>("quit").Click+=delegate { Close(); };
         Field<Button>("pause").Click+=delegate { TogglePause(); form.Close(); };
+        Field<CheckBox>("startup").Click+=delegate { SyncStartup(Field<CheckBox>("startup").IsChecked==true); };
+        SyncStartup();
         InitStudio();
         InitExtras();
         InitBubbleStudio();
@@ -283,6 +288,7 @@ internal sealed partial class KeyView
         Field<CheckBox>("merge").Click+=delegate { prefs.Merge=Field<CheckBox>("merge").IsChecked==true; Change(); };
         Field<CheckBox>("letters").Click+=delegate { prefs.JoinLetters=Field<CheckBox>("letters").IsChecked==true; Change(); };
         Field<CheckBox>("chinese").Click+=delegate { prefs.ChineseBubbles=Field<CheckBox>("chinese").IsChecked==true; Change(); };
+        Field<CheckBox>("wechat").Click+=delegate { prefs.WeChatBubbles=Field<CheckBox>("wechat").IsChecked==true; Change(); };
         Field<CheckBox>("lockCat").Click+=delegate { SetLocked(Field<CheckBox>("lockCat").IsChecked==true); };
         foreach(string name in new[]{"size","alpha","life","deck"})
         {

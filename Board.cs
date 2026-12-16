@@ -35,31 +35,44 @@ internal sealed partial class PanelView
         internal Point Home,From,To,Pos;
         internal int Start,Code;
         internal bool Busy;
+        internal double ReachAmount,Impact;
+        double fromReach;
+        int contact;
         internal Mitt(double x){ Home=From=To=Pos=new Point(x,96); }
         internal int flight;
         internal void Reach(int code,int t,Point dest)
         {
+            fromReach=ReachAmount;
             From=Pos;To=dest;Start=t;Code=code;Busy=true;
             flight=45+(int)Math.Min(51,(To-From).Length*.14);
+            contact=unchecked(t+flight);
+            Impact=0;
         }
         internal void Step(int now,bool held)
         {
             if(!Busy)return;
             int t=Math.Max(0,unchecked(now-Start));
+            // 落爪短暂压扁，长按时不重复播放落地动作。
+            int age=unchecked(now-contact);
+            Impact=age>=0 && age<105?Math.Sin(Math.PI*age/105.0):0;
             if(t<flight)
             {
                 double p=t/(double)flight;
-                Pos=From+(To-From)*(p*p*(3-2*p))-new Vector(0,15*Math.Sin(p*Math.PI));
+                double ease=p*p*(3-2*p);
+                ReachAmount=fromReach+(1-fromReach)*ease;
+                Pos=From+(To-From)*ease-new Vector(0,15*Math.Sin(p*Math.PI));
             }
-            else if(t<135 || held) Pos=To;
+            else if(t<135 || held){ Pos=To; ReachAmount=1; }
             else if(t<300)
             {
                 double p=(t-135)/165.0;
-                Pos=To+(Home-To)*(p*p*(3-2*p))-new Vector(0,16*Math.Sin(p*Math.PI));
+                double ease=p*p*(3-2*p);
+                ReachAmount=1-ease;
+                Pos=To+(Home-To)*ease-new Vector(0,16*Math.Sin(p*Math.PI));
             }
-            else {Busy=false; Pos=Home;}
+            else Off();
         }
-        internal void Off(){Busy=false;Pos=Home;Code=0;}
+        internal void Off(){Busy=false;Pos=Home;Code=0;ReachAmount=Impact=0;}
     }
     internal readonly Mitt[] Mitts={new Mitt(233),new Mitt(323)};
     void AddCap(int code,string name,int row,double column,double width=1,Brush tint=null,int rows=1)
@@ -151,7 +164,7 @@ internal sealed partial class PanelView
             if(!hand.Busy)continue;
             bool held=BoardHeld(hand.Code);
             if(held && unchecked(now-hand.Start)>134) hand.Start=unchecked(now-134);
-            hand.Step(now,held); moving|=!held || unchecked(now-hand.Start)<hand.flight+20;
+            hand.Step(now,held); moving|=!held || hand.Impact>0 || unchecked(now-hand.Start)<hand.flight+20;
         }
         for(int i=0;i<lit.Length;i++){
             if(!lit[i])continue;
@@ -242,13 +255,15 @@ internal sealed partial class PanelView
     }
     void DrawMitt(DrawingContext d,Mitt m,int side)
     {
-        double z=m.Busy?.78:1;
+        double z=1-.22*m.ReachAmount;
         At(d,m.Pos.X,m.Pos.Y-6,z);
         d.PushTransform(new RotateTransform(Math.Max(-21,Math.Min(21,(m.Pos.X-m.Home.X)*.13)) + side*5));
         Oval(d,shadow,0,7,14,6);
+        d.PushTransform(new ScaleTransform(1+.13*m.Impact,1-.19*m.Impact,0,9));
         Box(d,Skin==2?slate:paper,-13,-11,26,20,10,cocoa,2.25);
         Path(d,"M-4 8 L-4 4 M4 8 L4 4",null,edge,1.5);
-        if(m.Busy)Oval(d,pink,0,-3,4,2.4);
+        if(m.ReachAmount>0)Oval(d,pink,0,-3,4*m.ReachAmount,2.4*m.ReachAmount);
+        d.Pop();
         d.Pop();d.Pop();
     }
 }

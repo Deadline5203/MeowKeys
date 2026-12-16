@@ -66,6 +66,7 @@
     <Button DockPanel.Dock="Right" x:Name="quit" Content="退出" Foreground="#953942" Background="#FFDEE0" />
     <Button x:Name="reset" Content="恢复默认" Margin="0,0,8,0"/>
     <Button x:Name="pause" Content="暂停显示" Margin="0,0,8,0"/>
+    <CheckBox x:Name="startup" Content="开机自启" VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Center" ToolTipService.ShowOnDisabled="True"/>
    </DockPanel>
   </StackPanel>
   <ScrollViewer x:Name="pages" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -182,11 +183,12 @@
       <Button x:Name="sample1" Content="哈哈哈" Margin="2" Padding="2,5"/>
       <Button x:Name="sample2" Content="摸摸" Margin="2" Padding="2,5"/>
      </UniformGrid>
-     <UniformGrid Columns="4" Margin="0,0,0,6" TextElement.FontSize="13">
+     <UniformGrid Columns="5" Margin="0,0,0,6" TextElement.FontSize="13">
       <Button x:Name="motion0" Content="轻飘" Padding="2,6" Margin="2"/>
       <Button x:Name="motion1" Content="弹跳" Padding="2,6" Margin="2"/>
       <Button x:Name="motion2" Content="左右散落" Padding="2,6" Margin="2"/>
       <Button x:Name="motion3" Content="烟花" Padding="2,6" Margin="2" ToolTip="开启粒子特效后，气泡消散时绽放烟花"/>
+      <Button x:Name="motion4" Content="爪印" Padding="2,6" Margin="2" ToolTip="气泡摇摆上升，开启粒子特效后留下交替淡出的彩色爪印"/>
      </UniformGrid>
      <DockPanel Margin="2,2,2,4">
       <ComboBox x:Name="color" Width="86" Margin="0,0,6,0"/>
@@ -223,6 +225,8 @@
     <CheckBox x:Name="wordEffects" Margin="0,4" ToolTip="爱你、喜欢你、哈哈、摸摸会触发小表情">关键词表情</CheckBox>
     <CheckBox x:Name="followPointer" Margin="0,4" ToolTip="空闲时看向鼠标，敲键时优先看向猫爪">视线跟随鼠标</CheckBox>
    </UniformGrid>
+   <CheckBox x:Name="wechat" Margin="4,4,0,2" FontSize="13">微信聊天框兼容（实验性）</CheckBox>
+   <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#895246" Margin="4,0,4,5">开启后，在支持的微信聊天框用空格或数字选词，会读取并飘出本次新增的短文本。私密聊天请暂停。</TextBlock>
    <TextBlock x:Name="imeStatus" FontSize="12" Foreground="#407168" Margin="4,3,4,1" TextWrapping="Wrap"/>
    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#895246" Margin="4,2,4,4">在支持的输入框中，选词后飘出「你好」。不支持时仍显示按键。需开启显示键盘，游戏模式下停用。</TextBlock>
    <Expander IsExpanded="True" x:Name="advanced" Header="自定义快捷键" Foreground="#613C39" FontSize="13" Margin="2,9,2,3">

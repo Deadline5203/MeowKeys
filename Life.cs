@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 // Rolling rates contain only counts per time bucket. Only daily totals, XP and best combo go to disk.
 internal sealed class Activity
@@ -148,6 +149,21 @@ internal sealed class Motion
 
 internal sealed partial class KeyView
 {
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out System.Drawing.Point position);
+
+    // The pet can be inactive or click-through. Map desktop pixels through
+    // the actual visual so monitor DPI and the pet's scale are both applied.
+    internal static bool TryPointer(FrameworkElement visual,out Point local)
+    {
+        local=default(Point);
+        System.Drawing.Point screen;
+        if(PresentationSource.FromVisual(visual)==null || !GetCursorPos(out screen))return false;
+        local=visual.PointFromScreen(new Point(screen.X,screen.Y));
+        return !double.IsNaN(local.X) && !double.IsInfinity(local.X) &&
+               !double.IsNaN(local.Y) && !double.IsInfinity(local.Y);
+    }
+
     readonly Motion travel=new Motion();
     Tones tones;
     int lastStep;
@@ -175,6 +191,11 @@ internal sealed partial class KeyView
         if(prefs.Hat==4 && !panel.Buddy.Has(4))prefs.Hat=0;
         panel.Keys.OnPress=delegate(int code,int time){
             bool mouse=code<=6;
+            if(ime!=null && ime.WeChatReady){
+                bool modified=panel.Keys.Held(17) || panel.Keys.Held(18) || panel.Keys.Held(91) || panel.Keys.Held(16);
+                ime.TypingSignal(!modified && LiveKeys.Letter(code),
+                    !modified && (code==32 || code>=48 && code<=57 || code>=96 && code<=105));
+            }
             panel.Signal(code,time);
             if(code>=256)return;
             panel.Stats.Add(mouse);
@@ -232,9 +253,9 @@ internal sealed partial class KeyView
         FadePet(prefs.AutoFade && !dragging && !locked && IsMouseOver,.2);
         if(dragging || prefs.Game || !IsLoaded){lastStep=now;return;}
         double dt=Math.Min(.045,Math.Max(0,unchecked(now-lastStep)/1000.0));lastStep=now;
-        Point cursor=Mouse.GetPosition(panel);
-        if(double.IsNaN(cursor.X) || double.IsInfinity(cursor.X) ||
-            double.IsNaN(cursor.Y) || double.IsInfinity(cursor.Y))return;
+        if(!panel.FollowPointer && (!panel.Roam || locked))return;
+        Point cursor;
+        if(!TryPointer(panel,out cursor))return;
         panel.AimAt(cursor.X-(prefs.Board?panel.BoardCenter:prefs.Mini?74:66),cursor.Y-(prefs.Board?61:53),dt);
         if(!panel.Roam || locked)return;
         if(!placed){travel.Place(Left,Top);placed=true;}

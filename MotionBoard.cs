@@ -121,7 +121,7 @@ internal sealed partial class PanelView
         double aim=0;int hands=0;
         foreach(var m in Mitts)if(m.Busy){aim+=m.Pos.X;hands++;}
         double scale=DeckScale;
-        double goal=hands==0?0:(aim/hands-Center)*scale*.67;
+        double goal=hands==0?LookX*1.5:(aim/hands-Center)*scale*.67;
         goal=ClampTo(goal,-Math.Max(0,BoardCenter-66),Math.Max(0,BoardWidth-BoardCenter-72));
         double old=lean;
         lean+=(goal-lean)*(1-Math.Exp(-dt/52.0));
@@ -130,7 +130,7 @@ internal sealed partial class PanelView
         pupilX+=(look-pupilX)*(1-Math.Exp(-dt/65.0));
         pupilY+=((hands==0?LookY:2.3)-pupilY)*(1-Math.Exp(-dt/70.0));
         bool following=hands==0 && !Sleeping && Math.Abs(pupilX-look)+Math.Abs(pupilY-LookY)>.12;
-        bool active=moving || following || Math.Abs(old-lean)>.05 || ActiveFace || PoseActive || feedingNow || Petting;
+        bool active=moving || following || Math.Abs(old-lean)>.05 || ActiveFace || PoseActive || feedingNow || Petting || Blink>0;
         int period=active?15:(waves.Count>0 || Light>=2 && Bright>0 && !Sleeping)?(Eco?33:20):Sleeping?130:Eco?72:42;
         if(unchecked(now-lastAction)>=period || unchecked(now-lastAction)<0 || lastAction==0){
             lastAction=now;InvalidateVisual();
@@ -197,8 +197,8 @@ internal sealed partial class PanelView
         double eat=feed?Math.Sin(unchecked(Now-feeding)*.021):0;
         double nod=Math.Sin(Now*.0038)*1.35+(face==4?Math.Sin(Unit(unchecked(Now-LastStroke)/520.0)*Math.PI)*6:0);
         double skullX=BoardCenter+drift;
-        double sway=ClampTo(drift*.11,-11,11)+tilt+(Petting?-8:groom?-10:0)+MoodTilt;
-        double bob=10+4*bounce+nod+(Sleeping?15:0)-stretch*4+eat*2+MoodBob;
+        double sway=ClampTo(drift*.11,-11,11)+tilt+(Petting?-8:groom?-10:0)+MoodTilt+pupilX*.9;
+        double bob=10+4*bounce+nod+(Sleeping?15:0)-stretch*4+eat*2+MoodBob+pupilY*.8;
         if(!Paused && Skin!=4){
             double tailSpace=BoardWidth-skullX;
             bool flip=LayoutKind==3 && BoardCenter>=111;
@@ -216,9 +216,9 @@ internal sealed partial class PanelView
         d.PushTransform(new RotateTransform(sway,50,64));
         double ear=pose==5?wave*Math.Sin(6*Math.PI*t)*.05:0;
         d.PushTransform(new ScaleTransform(1+ear,1-ear,50,68));
-        bool wink=(uint)Now%3620<116 || (pose==3 && wave>.6);
+        bool wink=pose==3 && wave>.6;
         Cat(d,Sleeping || Yawn || stretch>.25 || wink,MoodHappy || feed || groom || Petting || face==4 || (face==0 && bounce>.4),
-            pupilX,Wake,Skin,Hat,pupilY,Yawn,face);
+            pupilX,Wake,Skin,Hat,pupilY,Yawn,face,Blink);
         if(groom || feed)Oval(d,pink,50,64,4,4+Math.Sin(Now*.016)*2,cocoa,1.4);
         d.Pop();d.Pop();d.Pop();
         if(mood!=WordMood.None)DrawMood(d,skullX,38+nod,68);
@@ -234,9 +234,7 @@ internal sealed partial class PanelView
         Point[] tips=new Point[2];
         for(int i=0;i<2;i++){
             int side=i==0?-1:1; Mitt hand=Mitts[i];
-            int age=Math.Max(0,unchecked(Now-hand.Start));
-            double progress=hand.Busy?Math.Min(Unit(age/(double)hand.flight),Unit((300-age)/165.0)):0;
-            double follow=(1-progress)*(drift/DeckScale+side*(32/DeckScale-45));
+            double follow=(1-hand.ReachAmount)*(drift/DeckScale+side*(32/DeckScale-45));
             double lick=i==0 && groom?wave:0;
             tips[i]=hand.Pos+new Vector(follow+side*stretch*18+lick*32/DeckScale,stretch*14-lick*15/DeckScale);
         }

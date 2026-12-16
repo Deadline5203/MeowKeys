@@ -50,8 +50,11 @@ internal sealed partial class PanelView
     }
     internal void AimAt(double dx,double dy,double seconds)
     {
-        double ax=FollowPointer?ClampTo(dx/65,-3.6,3.6):0;
-        double ay=FollowPointer?ClampTo(dy/70,-2.6,2.6):0;
+        // A direction vector keeps the gaze responsive even when the cursor
+        // is far away. A soft centre prevents jitter right over the nose.
+        double distance=Math.Sqrt(dx*dx+dy*dy+78*78);
+        double ax=FollowPointer && !Sleeping?5.2*dx/distance:0;
+        double ay=FollowPointer && !Sleeping?3.8*dy/distance:0;
         double k=1-Math.Exp(-seconds/.065);
         double mx=(ax-LookX)*k,my=(ay-LookY)*k;
         LookX+=mx;LookY+=my;
@@ -194,9 +197,9 @@ internal sealed partial class PanelView
             Path(d,"M44 70 Q66 82 88 70",null,rose,5);
             Oval(d,gold,66,77,5,5,cocoa,1.5);
             double s=.9;
-            At(d,21,6+settle*17+Math.Sin(Now*.003)*1.5,s);
-            d.PushTransform(new RotateTransform((Petting?-8:2*w)+MoodTilt,50,45));
-            Cat(d,Yawn || (uint)Now%3500<130,MoodHappy || Petting,LookX,Picked,Skin,Hat,LookY,Yawn,MoodFace);
+            At(d,21+LookX,6+settle*17+Math.Sin(Now*.003)*1.5+LookY*.75,s);
+            d.PushTransform(new RotateTransform((Petting?-8:2*w)+MoodTilt+LookX,50,45));
+            Cat(d,Yawn,MoodHappy || Petting,LookX,Picked,Skin,Hat,LookY,Yawn,MoodFace,Picked?0:Blink);
             d.Pop();d.Pop();
             for(int i=0;i<2;i++){
                 double side=i==0?-1:1;

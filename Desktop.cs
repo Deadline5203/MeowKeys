@@ -1,14 +1,84 @@
 using System;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
 using Forms=System.Windows.Forms;
+
+// 以当前用户启动文件夹中的快捷方式为准，打开设置时只查询。
+internal static class LoginShortcut
+{
+    internal static bool Update(string folder,string exe,bool? enable)
+    {
+        if(string.IsNullOrEmpty(folder))throw new IOException("无法定位启动文件夹");
+        string file=Path.Combine(folder,"喵爪键显.lnk");
+        bool exists=File.Exists(file);
+        if(!exists && enable!=true)return false;
+        if(!exists)Directory.CreateDirectory(folder);
+        Type type=Type.GetTypeFromProgID("WScript.Shell");
+        if(type==null)throw new IOException("快捷方式组件不可用");
+        dynamic shell=Activator.CreateInstance(type);
+        try {
+            dynamic link=shell.CreateShortcut(file);
+            try {
+                if(exists){
+                    string target=link.TargetPath;
+                    if(!string.Equals(target,exe,StringComparison.OrdinalIgnoreCase) ||
+                       !string.IsNullOrEmpty((string)link.Arguments))
+                        throw new IOException("启动文件夹已有其他同名快捷方式");
+                    if(enable==false)File.Delete(file);
+                    return enable!=false;
+                }
+                link.TargetPath=exe;
+                link.WorkingDirectory=Path.GetDirectoryName(exe);
+                link.Description="登录 Windows 后启动喵爪键显";
+                link.Save();
+                if(!File.Exists(file))throw new IOException("启动快捷方式未保存");
+                return true;
+            }
+            finally { Marshal.ReleaseComObject(link); }
+        }
+        finally { Marshal.ReleaseComObject(shell); }
+    }
+}
 
 internal sealed partial class KeyView
 {
     Forms.NotifyIcon tray;
     Forms.ContextMenuStrip menu;
     System.Drawing.Icon trayIcon;
+    Forms.ToolStripMenuItem startupItem;
+    void SyncStartup(bool? enable=null)
+    {
+        string warning=null;
+        bool enabled=false;
+        try {
+            string folder=Environment.GetFolderPath(Environment.SpecialFolder.Startup,Environment.SpecialFolderOption.DoNotVerify);
+            enabled=LoginShortcut.Update(folder,typeof(KeyView).Assembly.Location,enable);
+        }
+        catch(IOException ex){ warning=ex.Message; }
+        catch(UnauthorizedAccessException){ warning="无权更改启动文件夹"; }
+        catch(COMException){ warning="Windows 无法访问启动快捷方式"; }
+        catch(System.Security.SecurityException){ warning="系统限制访问启动文件夹"; }
+        if(warning!=null && enable.HasValue){
+            SyncStartup();
+            MessageBox.Show("开机自启未更改。"+warning,"喵爪键显",MessageBoxButton.OK,MessageBoxImage.Warning);
+            return;
+        }
+        string hint=warning??"当前用户登录 Windows 后自动运行，取消勾选即可关闭";
+        if(startupItem!=null){
+            startupItem.Checked=enabled;
+            startupItem.Enabled=warning==null;
+            startupItem.ToolTipText=hint;
+        }
+        if(options!=null){
+            var box=Field<CheckBox>("startup");
+            box.IsChecked=enabled;
+            box.IsEnabled=warning==null;
+            box.ToolTip=hint;
+        }
+    }
     int MonitorIndex(Forms.Screen[] screens)
     {
         var dpi=VisualTreeHelper.GetDpi(this);
@@ -57,8 +127,12 @@ internal sealed partial class KeyView
         var monitor=menu.Items.Add("移至下一屏",null,delegate {NextMonitor();});
         menu.Items.Add("移回主屏幕",null,delegate {StorePosition();BringBack();});
         menu.Items.Add(new Forms.ToolStripSeparator());
+        startupItem=new Forms.ToolStripMenuItem("开机自启");
+        startupItem.Click+=delegate { SyncStartup(!startupItem.Checked); };
+        menu.Items.Add(startupItem);
         menu.Items.Add("退出",null,delegate {Close();});
         menu.Opening+=delegate{
+            SyncStartup();
             monitor.Visible=Forms.Screen.AllScreens.Length>1;
             pause.Text=panel.Paused?"继续显示":"暂停并清屏";
             pin.Enabled=lockAvailable;

@@ -219,8 +219,13 @@ internal sealed partial class KeyView : Window
     [STAThread]
     static void Main()
     {
-        var app = new Application();
-        app.Run(new KeyView());
+        // 登录启动与手动双击相遇时，同一 Windows 会话只显示一只桌宠。
+        bool first;
+        using(var instance=new System.Threading.Mutex(false,@"Local\MeowKeys.6F8C75C3-6DAD-4CEC-8EAD-C2784609CD87",out first)){
+            if(!first)return;
+            var app = new Application();
+            app.Run(new KeyView());
+        }
     }
     internal KeyView()
     {
@@ -327,7 +332,7 @@ internal sealed partial class KeyView : Window
                     ime = new ImeBubbles(Dispatcher, delegate(bool composing,string text) {
                         if(running && !dragging && !waitForRelease)
                             panel.Composition(composing,text,Environment.TickCount);
-                    },delegate(string state){lastImeStatus=state;});
+                    },delegate(string state){lastImeStatus=state;},prefs.WeChatBubbles);
                 clock.Start();
             }
             else

@@ -40,7 +40,7 @@ internal sealed partial class KeyView
             if(stage.IsVisible){ ReplayExample();sampleTimer.Start(); }
             else sampleTimer.Stop();
         };
-        for(int n=0;n<4;n++){
+        for(int n=0;n<5;n++){
             int i=n;
             Field<Button>("motion"+i).Click+=delegate{prefs.BubbleMotion=i;Change();};
             if(i<3)Field<Button>("sample"+i).Click+=delegate{
@@ -64,7 +64,7 @@ internal sealed partial class KeyView
     }
     void RefreshBubbleStudio(Brush on,Brush off)
     {
-        for(int i=0;i<4;i++){
+        for(int i=0;i<5;i++){
             Field<Button>("motion"+i).Background=i==prefs.BubbleMotion?on:off;
             if(i<3)Field<Button>("sample"+i).Background=i==sampleIndex?PanelView.Ink("BEEFE3"):off;
         }
@@ -75,6 +75,7 @@ internal sealed partial class KeyView
             prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game;
         Field<CheckBox>("followPointer").IsEnabled=!prefs.Game;
         Field<TextBlock>("bubbleHint").Text=prefs.BubbleMotion==3 && !prefs.Effects?"开启粒子特效即可显示烟花":
+            prefs.BubbleMotion==4 && !prefs.Effects?"开启粒子特效即可显示爪印":
             prefs.Game?"游戏模式不显示中文":!prefs.Keyboard || !prefs.ChineseBubbles?"中文上屏未开启，仅播放示例":
             (prefs.JoinChinese?"连续合并":"分词显示")+"  ·  "+(prefs.WordEffects?"表情已开启":"表情已关闭");
         if(samplePet!=null && samplePet.IsVisible)ReplayExample();
@@ -99,8 +100,9 @@ internal sealed partial class KeyView
             samplePet.Composition(false,"爱你",now);
             sampleSecond=true;
         }
-        Point pos=System.Windows.Input.Mouse.GetPosition(samplePet);
-        samplePet.AimAt(pos.X-74,pos.Y-53,.033);
+        Point pos;
+        if(samplePet.FollowPointer && TryPointer(samplePet,out pos))
+            samplePet.AimAt(pos.X-74,pos.Y-53,.033);
         samplePet.Animate(now,false);
     }
     static readonly string[] Finishes={"蜜桃奶油","薄荷汽水","香芋牛奶","晴空蓝"};

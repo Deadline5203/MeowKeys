@@ -18,6 +18,16 @@ internal sealed partial class PanelView : FrameworkElement
     internal bool Sleeping { get { return Paused || Idle>=60000; } }
     internal bool Frenzy { get { return rapid>=4 && unchecked(Now-tapped)<480; } }
     internal bool Wake { get { return waking && unchecked(Now-wakeAt)<620; } }
+    // 闭眼快，睁眼稍慢。待机时也能看清一次完整眨眼。
+    double Blink {
+        get {
+            if(Sleeping || Wake || Petting || mood!=WordMood.None)return 0;
+            double t=(uint)Now%3620;
+            if(t>=225)return 0;
+            double p=Math.Min(1,Math.Min(t/76,(225-t)/122));
+            return p*p*(3-2*p);
+        }
+    }
     internal bool JoinLetters=true;
     string shownLetters="";
     bool composing, hideCaption;
@@ -162,7 +172,7 @@ internal sealed partial class PanelView : FrameworkElement
         UpdateLife(old);
         if (changed || (!Board && (bouncing || wasFast || wasWake || Wake || Frenzy ||
             (Idle>=10000 && old/55!=now/55) || before/10000!=Idle/10000 ||
-            (uint)old % 3600 < 190 || (uint)now % 3600 < 190)))
+            (uint)old % 3620 < 225 || (uint)now % 3620 < 225)))
             InvalidateVisual();
         if (bouncing && unchecked(now-tapped) > 300) bouncing = false;
         if(!Wake) waking=false;
@@ -248,7 +258,7 @@ internal sealed partial class PanelView : FrameworkElement
     }
     // Calico markings and ears are clipped to the head silhouette.
     internal static void Cat(DrawingContext d, bool sleepy, bool happy, double gaze=0, bool surprised=false,
-        int skin=0,int accessory=0,double gazeY=0,bool yawn=false,int expression=0)
+        int skin=0,int accessory=0,double gazeY=0,bool yawn=false,int expression=0,double blink=0)
     {
         string face = skin==4?"M10 40 Q13 30 25 27 C11 -6 34 -13 42 22 Q50 21 58 22 C65 -13 89 -6 75 27 Q87 30 90 40 C107 68 80 79 50 79 C20 79 -7 68 10 40Z":
             "M10 34 Q7 17 11 5 Q13 -2 21 2 Q28 5 37 14 Q50 11 63 14 Q72 5 80 2 Q88 -2 90 6 Q94 20 90 34 C108 67 83 78 50 78 C16 78 -8 66 10 34Z";
@@ -281,14 +291,17 @@ internal sealed partial class PanelView : FrameworkElement
             Brush eye=skin==2?vanilla:dark;
             if(expression==6)Heart(d,0,0,.78);
             else if(expression==7)Path(d,x<50?"M-5 -5 L5 0 L-5 4":"M5 -5 L-5 0 L5 4",null,eye,3.3);
-            else if (sleepy) Path(d,"M-6 0 Q0 6 6 0",null,eye,3.4);
+            else if (sleepy || (blink>.86 && !happy && expression==0)) Path(d,"M-6 0 Q0 6 6 0",null,eye,3.4);
             else if(expression==3){Oval(d,dark,0,0,8,9);Star(d,0,0,1.02,gold);}
             else if (happy) Path(d,"M-6 2 Q0 -7 6 2",null,eye,3.6);
             else
             {
+                bool closing=blink>0 && expression==0;
+                if(closing)d.PushTransform(new ScaleTransform(1,1-.91*blink,0,1));
                 if(skin==2) Oval(d,gold,0,0,7.4,9);
                 Oval(d,dark,0,0,5.5,7);
                 Oval(d,white,-1.5,-2.5,2,2); Oval(d,white,2,2,1,1);
+                if(closing)d.Pop();
                 if(expression==2){
                     Oval(d,blue,0,5,5,2.3);
                     Oval(d,iceKey,x<50?-4:4,10,2.8,4.1,cocoa,1);
@@ -325,10 +338,10 @@ internal sealed partial class PanelView : FrameworkElement
         double rush=Frenzy?Math.Sin(Now*.043):0;
         double breath=rest*Math.Sin(t*2.45);
         double lift=Wake?4*jump:4*bounce;
-        At(d,17+glance*.6+rush*1.7,7-lift+rest*14+breath+MoodBob,.96);
+        At(d,17+glance*1.5+rush*1.7,7-lift+rest*14+breath+MoodBob+LookY,.96);
         d.PushTransform(new ScaleTransform(1,1-rest*.13));
-        d.PushTransform(new RotateTransform(rest*5+glance*.8+rush*4+MoodTilt,50,49));
-        Cat(d,Sleeping || Yawn || (!bouncing && !Wake && (uint)Now%3600<140),MoodHappy || Petting || (!Wake && (bounce>.35 || Frenzy)),glance,Wake,Skin,Hat,LookY,Yawn,MoodFace);
+        d.PushTransform(new RotateTransform(rest*5+glance*1.35+rush*4+MoodTilt,50,49));
+        Cat(d,Sleeping || Yawn,MoodHappy || Petting || (!Wake && (bounce>.35 || Frenzy)),glance,Wake,Skin,Hat,LookY,Yawn,MoodFace,bouncing?0:Blink);
         d.Pop(); d.Pop();
         d.Pop();
         Box(d,rose,19,83,94,26,8,cocoa,2.6);
@@ -436,9 +449,15 @@ internal sealed partial class PanelView : FrameworkElement
             internal int Born, Count;
             internal string Value;
             internal bool Letters,Chinese,Extended;
-            internal double Rise, StartRise, X;
+            internal double Rise, StartRise, X, StartWidth;
             internal Brush Fill;
             internal FormattedText Text;
+            internal double WidthAt(int time)
+            {
+                double target=ClampTo(Text.Width+56,72,246);
+                if(!Extended)return target;
+                return StartWidth+(target-StartWidth)*Smooth(unchecked(time-Born)/175.0);
+            }
         }
         internal readonly List<Bubble> Items = new List<Bubble>();
         int now, sequence;
@@ -485,11 +504,12 @@ internal sealed partial class PanelView : FrameworkElement
                     "。！？；.!?;".IndexOf(last.Value[last.Value.Length-1])<0 &&
                     new StringInfo(last.Value+text).LengthInTextElements<=10){
                     // Retain the same position and colour when a phrase grows.
+                    last.StartWidth=last.WidthAt(time);
                     last.Extended=true;
                     last.Value+=text;
                     last.Text=MakeText(last.Value);
                     last.Born=time;
-                    last.StartRise=Math.Min(110,last.Rise);
+                    last.StartRise=last.Rise;
                     Tick(time);
                     return last.Value;
                 }
@@ -520,6 +540,30 @@ internal sealed partial class PanelView : FrameworkElement
             t=Math.Min(1,Math.Max(0,t));
             return t*t*(3-2*t);
         }
+        // 爪印落在经过的位置，逐个淡出。用上升距离计算，避免为每帧创建粒子。
+        static double PawDrift(Bubble item,double rise)
+        {
+            return item.X+Math.Sign(item.X)*24*Math.Sin(rise*.043);
+        }
+        void DrawPawTrail(DrawingContext d,Bubble item,double alpha)
+        {
+            double center=Preview?ActualWidth*.5:AnchorX;
+            double bottom=ActualHeight-(Preview?106:Mini?70:22);
+            for(int step=0;step<9;step++){
+                double rise=step*23;
+                double age=(item.Rise-rise-23)/88;
+                if(age<=0 || age>=1)continue;
+                int side=step%2==0?1:-1;
+                double x=center+PawDrift(item,rise)+side*(Preview?64:12);
+                double y=bottom-rise*(Preview?.24:1)+(Preview?12:0);
+                d.PushOpacity(alpha*.82*Smooth(age/.16)*(1-Smooth(age)));
+                At(d,ClampTo(x,12,ActualWidth-12),y,Preview?.55:.72);
+                d.PushTransform(new RotateTransform(side*17));
+                Paw(d,0,0,1,side>0?rose:InkTeal);
+                d.Pop();d.Pop();d.Pop();
+            }
+        }
+        static readonly Brush InkTeal=Ink("36AE9B");
         internal void Tick(int time)
         {
             int prev=now;
@@ -547,6 +591,8 @@ internal sealed partial class PanelView : FrameworkElement
         }
         protected override void OnRender(DrawingContext d)
         {
+            if(MotionStyle==4 && Effects)
+                foreach(var item in Items)DrawPawTrail(d,item,1-Smooth((item.Rise-166)/46));
             for (int i=Items.Count-1;i>=0;i--)
             {
                 var item=Items[i];
@@ -554,10 +600,11 @@ internal sealed partial class PanelView : FrameworkElement
                 double fade=Math.Max(Smooth((age/(double)Lifetime-.43)/.57),Smooth((item.Rise-177)/67));
                 double alpha=(item.Extended?1:Smooth((age-45)/100.0))*(1-fade);
                 if (alpha<=.001) continue;
-                double w=Math.Min(246,Math.Max(72,item.Text.Width+56));
+                double w=item.WidthAt(now);
                 double progress=Unit(age/(double)Lifetime);
-                double offset=item.X+5*Math.Sin(age*.003);
+                double offset=item.X+5*Math.Sin(item.Rise*.046);
                 if(MotionStyle==2)offset=Math.Sign(item.X)*(10+88*Smooth(progress)) + 10*Math.Sin(8*progress);
+                if(MotionStyle==4)offset=PawDrift(item,item.Rise);
                 if(Preview && Items.Count>1)offset=Math.Sign(item.X)*Math.Max(62,Math.Abs(offset));
                 double x=ClampTo((Preview?ActualWidth*.5:AnchorX)+offset,w/2+8,ActualWidth-w/2-15);
                 double y=Preview?ActualHeight-106-item.Rise*.24:ActualHeight-(Mini?70:22)-item.Rise;
@@ -590,7 +637,7 @@ internal sealed partial class PanelView : FrameworkElement
                 d.DrawText(item.Text,new Point(-item.Text.Width/2,-item.Text.Height/2));
                 d.Pop();
                 Star(d,w/2+5,-10,.62,gold);
-                if(Effects && MotionStyle!=3 && fade>.12)
+                if(Effects && MotionStyle!=3 && MotionStyle!=4 && fade>.12)
                 {
                     double spread=(fade-.12)*35;
                     Star(d,-w*.45-spread,-7-spread*.36,.72,blush);
