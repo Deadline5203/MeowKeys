@@ -9,6 +9,11 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
+[assembly: System.Reflection.AssemblyTitle("喵爪键显")]
+[assembly: System.Reflection.AssemblyProduct("MeowKeys")]
+[assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
+
 // Transient animation state only. No files, network or background log.
 internal sealed class LiveKeys
 {
@@ -133,7 +138,7 @@ internal static class Native
     struct Device { public ushort Page, Usage; public uint Flags; public IntPtr Target; }
     [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(ref Device device, uint count, uint size);
     [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr handle, uint kind, IntPtr buffer, ref uint size, uint header);
-    // Desktop visualizer. No hooks. Only read A-Z transitions and wheel directions.
+    // 使用已有的原始输入消息处理字母、滚轮和桌面中键，不安装全局钩子。
     internal static bool EnableLetters(IntPtr handle)
     {
         var keys = new Device { Page=1, Usage=6, Flags=handle==IntPtr.Zero?1u:0x100u, Target=handle };
@@ -167,7 +172,9 @@ internal static class Native
             return (Marshal.ReadInt16(buffer,header+2)&1)==0?letter:-letter;
         }
         if(kind!=0)return 0;
-        return Direction(Marshal.ReadInt16(buffer, header + 4), Marshal.ReadInt16(buffer, header + 6));
+        int flags=Marshal.ReadInt16(buffer,header+4);
+        if((flags & 0x0010)!=0)return 4; // RI_MOUSE_MIDDLE_BUTTON_DOWN
+        return Direction(flags, Marshal.ReadInt16(buffer, header + 6));
     }
 }
 
@@ -176,15 +183,33 @@ internal sealed partial class KeyView : Window
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int index, int value);
     Window floating;
+    internal static double TrailTop(Rect area,double top,double height,double trailHeight,double inset,out bool below)
+    {
+        double above=top+inset-area.Top,under=area.Bottom-top-height;
+        below=above<trailHeight && under>above;
+        return Fit(below?top+height:top+inset-trailHeight,area.Top,area.Bottom-trailHeight);
+    }
+    internal static double TrailHeight(Rect area,double top,double height,bool mini,double zoom,double inset)
+    {
+        double room=Math.Max(top+inset-area.Top,area.Bottom-top-height);
+        return Fit(Math.Floor(room/zoom),mini?100:54,mini?318:270);
+    }
     void AlignTrail()
     {
         if (floating == null) return;
         var area=ScreenArea(Left+Width/2,Top+Height/2);
-        double center=Left+(prefs.Board?panel.BoardCenter:prefs.Game?145:prefs.Mini?74:230)*Zoom;
+        double center=Left+(panel.Board?panel.BoardCenter:panel.Game?145:panel.Mini?74:230)*Zoom;
         floating.Left=Fit(center-floating.Width/2,area.Left,area.Right-floating.Width);
         panel.Trail.AnchorX=(center-floating.Left)/Zoom;
+        double inset=panel.Mini || panel.Game || panel.Board?0:20*Zoom;
+        // 上下都不足时缩短飘动距离，保持气泡文字原来的字号。
+        double h=TrailHeight(area,Top,Height,panel.Trail.Mini,Zoom,inset);
+        if(panel.Trail.Height!=h){
+            panel.Trail.Height=h;
+            floating.Height=h*Zoom;
+        }
+        floating.Top=TrailTop(area,Top,Height,floating.Height,inset,out panel.Trail.Below);
         panel.Trail.InvalidateVisual();
-        floating.Top=Top-floating.Height+(prefs.Mini || prefs.Game || prefs.Board?0:20)*Zoom;
     }
     void CreateTrail()
     {
@@ -195,14 +220,15 @@ internal sealed partial class KeyView : Window
             Focusable=false, IsHitTestVisible=false, Width=panel.Trail.Width*Zoom, Height=panel.Trail.Height*Zoom,
             Opacity=Opacity, Content=panel.Trail
         };
-        floating.SourceInitialized += delegate
-        {
-            IntPtr h = new WindowInteropHelper(floating).Handle;
-            // WS_EX_TRANSPARENT, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW.
-            SetWindowLong(h,-20,GetWindowLong(h,-20) | 0x080000a0);
-        };
+        floating.SourceInitialized += ClickThrough;
         AlignTrail();
         floating.Show();
+    }
+    static void ClickThrough(object sender,EventArgs e)
+    {
+        IntPtr h=new WindowInteropHelper((Window)sender).Handle;
+        // WS_EX_TRANSPARENT, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW.
+        SetWindowLong(h,-20,GetWindowLong(h,-20) | 0x080000a0);
     }
     readonly PanelView panel = new PanelView();
     readonly DispatcherTimer clock = new DispatcherTimer(DispatcherPriority.Input);
@@ -240,17 +266,29 @@ internal sealed partial class KeyView : Window
         Rect area = SystemParameters.WorkArea;
         Left = area.Right - Width - 32; Top = area.Bottom - Height - 32;
         Content = panel;
+        shortcutReader=ShortcutKey;
         ActivateLife();
         MouseMove+=OnCarry;
         MouseLeftButtonUp+=delegate { ReleasePet(false); };
         LostMouseCapture+=delegate { ReleasePet(true); };
-        panel.ToolTip="右键打开设置，按住左键拖动";
+        MouseDown+=delegate(object sender,MouseButtonEventArgs e)
+        {
+            if(e.ChangedButton!=MouseButton.Middle || locked || !CanOpenToyBox)return;
+            e.Handled=true;
+            OpenToyBox();
+        };
         MouseRightButtonDown+=delegate(object sender,MouseButtonEventArgs e)
         {
             if(!locked) { e.Handled=true; ReleasePet(true); OpenOptions(); }
         };
-        Loaded += delegate { if (floating == null) CreateTrail(); };
-        LocationChanged += delegate { AlignTrail(); };
+        screenWatch.Tick+=delegate { CheckFullScreen(); StepWorkday(); };
+        Loaded += delegate {
+            if(floating==null)CreateTrail();
+            screenWatch.Start();
+            CheckFullScreen();
+            StepWorkday();
+        };
+        LocationChanged += delegate { CancelIcon(); StopPlay(); AlignTrail(); };
         TextOptions.SetTextFormattingMode(panel,TextFormattingMode.Display);
         clock.Interval = TimeSpan.FromMilliseconds(10);
         clock.Tick += delegate { RefreshKeys(); };
@@ -269,6 +307,9 @@ internal sealed partial class KeyView : Window
         StateChanged += delegate { UpdateState(); };
         Closing += delegate
         {
+            screenWatch.Stop();
+            SaveReport();
+            workday.Save();
             if (handle == IntPtr.Zero) return;
             if (panel.Hotkey) Native.UnregisterHotKey(handle,Toggle);
             if (lockAvailable) Native.UnregisterHotKey(handle,LockKey);
@@ -297,7 +338,9 @@ internal sealed partial class KeyView : Window
     }
     int Hit(Point p)
     {
-        if(prefs.Board || prefs.Mini || prefs.Game || locked) return 0;
+        if(locked)return 0;
+        if(panel.ToyBoxPaw(p))return 3;
+        if(panel.Board || panel.Mini || panel.Game) return 0;
         if (p.Y < 30 || p.Y > 63 || p.X < 254 || p.X > 355) return 0;
         return p.X < 322 ? 1 : 2;
     }
@@ -305,6 +348,8 @@ internal sealed partial class KeyView : Window
     {
         if (panel.Hover == which) return;
         panel.Hover = which;
+        if(panel.Board && panel.Skin==PanelView.BorderCollie)
+            panel.ToolTip=which==3?"左键打开玩具箱，按住可拖动":ToyBoxHint;
         Cursor = which == 0 ? Cursors.Arrow : Cursors.Hand;
         panel.InvalidateVisual();
     }
@@ -315,42 +360,59 @@ internal sealed partial class KeyView : Window
         UpdateState();
         RefreshForm();
     }
-    void UpdateState()
+    void UpdateState(bool restart=false)
     {
-        bool enable = handle != IntPtr.Zero && IsVisible && WindowState != WindowState.Minimized && !panel.Paused && options==null;
+        bool enable = handle != IntPtr.Zero && IsVisible && WindowState != WindowState.Minimized && !panel.Paused && options==null && appMode!=AppMode.Hide;
+        if(running && restart){
+            running=false;
+            StopInput();
+        }
         if (enable != running)
         {
             running = enable;
+            CancelIcon();
+            StopPlay();
             FadePet(false,1);
             panel.Clear();
             Array.Clear(letterDown,0,26);
             if (running)
             {
-                ordered=prefs.Keyboard && Native.EnableLetters(handle);
-                panel.Wheel = prefs.Mouse && Native.EnableWheel(handle);
-                if(prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game)
+                ordered=appMode==AppMode.Normal && prefs.Keyboard && Native.EnableLetters(handle);
+                panel.Wheel = appMode==AppMode.Normal && prefs.Mouse && Native.EnableWheel(handle);
+                if(appMode==AppMode.Normal && prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game)
+                {
+                    int version=inputVersion;
                     ime = new ImeBubbles(Dispatcher, delegate(bool composing,string text) {
-                        if(running && !dragging && !waitForRelease)
+                        if(running && !dragging && !waitForRelease && !SyncApplication() && version==inputVersion)
                             panel.Composition(composing,text,Environment.TickCount);
                     },delegate(string state){lastImeStatus=state;},prefs.WeChatBubbles);
+                }
                 clock.Start();
             }
-            else
-            {
-                clock.Stop();
-                if(ime!=null){ ime.Stop(); ime=null; }
-                panel.Stats.Stop();
-                if(ordered) Native.EnableLetters(IntPtr.Zero);
-                ordered=false;
-                if (panel.Wheel) Native.EnableWheel(IntPtr.Zero);
-            }
+            else StopInput();
         }
         panel.InvalidateVisual();
+    }
+    int inputVersion;
+    void StopInput()
+    {
+        inputVersion++;
+        clock.Stop();
+        if(ime!=null){ ime.Stop(); ime=null; }
+        panel.Stats.Stop();
+        if(ordered)Native.EnableLetters(IntPtr.Zero);
+        if(panel.Wheel)Native.EnableWheel(IntPtr.Zero);
+        ordered=panel.Wheel=false;
     }
     bool dragging;
     void DisplayEvent(int ev)
     {
-        if(!running || ev==0) return;
+        if(!running || ev==0 || SyncApplication() || appMode!=AppMode.Normal)return;
+        if(ev==4){
+            // 其他应用仍使用自己的中键功能。桌宠窗口的点击由窗口消息处理。
+            if(!locked && !waitForRelease && prefs.Mouse && CanOpenToyBox && PointerOnDesktop())OpenToyBox();
+            return;
+        }
         int code=Math.Abs(ev);
         if(ordered && prefs.Board && (code==13 || code==108)){
             if(code==108)panel.SideMask|=16;else panel.SideMask&=~16;
@@ -371,19 +433,32 @@ internal sealed partial class KeyView : Window
     }
     void RefreshKeys()
     {
-        if (!running) return;
-        if (waitForRelease)
+        if (!running || SyncApplication()) return;
+        if (waitForRelease && !panel.PetOnly)
         {
-            if (pressed(1) || pressed(2) || pressed(17) || pressed(18) || pressed(111+prefs.PauseKey) || pressed(111+prefs.LockFunction)) return;
+            // 等旧窗口的按键全部松开，防止切出隐藏模式后显示上一窗口仍按着的键。
+            foreach(int key in panel.Keys.Order)if(key<LiveKeys.Up && pressed(key))return;
+            if(pressed(92))return;
             waitForRelease = false;
         }
         int now = Environment.TickCount;
+        // 按键照常采样，只在空闲时减少动画、指针和养成状态的重复计算。
+        bool changed=!dragging && !panel.PetOnly && SampleKeys(now);
+        if(changed || dragging)CancelIcon();
+        if(!changed && !dragging && panel.CanSkipFrame(now))return;
         StepLife(now);
-        panel.Animate(now,!dragging && panel.Keys.Sample(now,ReadShown));
+        panel.Animate(now,changed);
+        if(heldToy && !panel.PlayingTogether)ReleasePet(true);
+        StepPlay();
     }
     IntPtr Message(IntPtr window, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
-        if (msg == 0x0312 && w.ToInt32() == LockKey)
+        // 直接接收主窗口的 WM_MBUTTONDOWN，不依赖 WPF 的鼠标命中和冒泡。
+        if(msg==0x0207 && !locked && CanOpenToyBox){
+            handled=true;
+            OpenToyBox();
+        }
+        else if (msg == 0x0312 && w.ToInt32() == LockKey)
         {
             handled=true;
             SetLocked(!locked);
@@ -396,7 +471,7 @@ internal sealed partial class KeyView : Window
             handled = true;
             TogglePause();
         }
-        else if (msg == 0x00ff && running)
+        else if (msg == 0x00ff && running && appMode==AppMode.Normal)
         {
             DisplayEvent(Native.ReadDisplayEvent(l,buffer));
         }

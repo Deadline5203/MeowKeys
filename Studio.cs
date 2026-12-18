@@ -6,7 +6,8 @@ using System.Windows.Controls.Primitives;
 
 internal sealed partial class KeyView
 {
-    static readonly string[] Animals={"三花","橘猫","黑猫","柴犬","白兔"};
+    // 造型编号会写入旧版配置，新增造型只追加到末尾。
+    internal static readonly string[] Animals={"三花","橘猫","黑猫","柴犬","白兔","黑白边牧"};
     static readonly string[] Accessories={"无饰品","蝴蝶结","绒帽","墨镜","皇冠"};
     static readonly string[] Modes={"mini","standard","roam","game","board"};
     static readonly string[] Choices={"keyboard","mouse","effects","keysSound","voice"};
@@ -53,7 +54,7 @@ internal sealed partial class KeyView
     void RefreshStudio(Brush on,Brush off)
     {
         var a=panel.Stats;
-        Field<TextBlock>("modeHint").Text=prefs.Board?"迷你键盘 · 按下时键帽亮起，猫爪跟着你的指尖移动":prefs.Game?"绿色灯表示刚收到输入，灰色表示关闭，红色表示滚轮不可用":
+        Field<TextBlock>("modeHint").Text=prefs.Board?"迷你键盘 · 按下时键帽亮起，爪子跟着你的指尖移动":prefs.Game?"绿色灯表示刚收到输入，灰色表示关闭，红色表示滚轮不可用":
             prefs.Roam?"闲时在桌面底部散步，拖起后松开会落地，锁定后停在原位":
             prefs.Mini?"轻点摸头，按住拖动。按键会从宠物头顶飘起来":"保留当前按键和暂停按钮，右键打开设置";
         bool[] values={prefs.Keyboard,prefs.Mouse,prefs.Effects,prefs.KeysSound,prefs.Voice};

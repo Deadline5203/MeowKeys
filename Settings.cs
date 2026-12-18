@@ -6,14 +6,17 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-internal sealed class Preferences
+internal sealed partial class Preferences
 {
     internal bool Mini=true, Merge=true, JoinLetters=true, ChineseBubbles, WeChatBubbles;
-    internal bool JoinChinese=true, WordEffects=true, FollowPointer=true;
+    internal bool JoinChinese=true, WordEffects=true, FollowPointer=true, PlayWithPointer=true;
     internal int BubbleMotion;
     internal bool Board,Game,Roam,Keyboard=true,Mouse=true,Effects=true,Voice,KeysSound;
-    internal int Skin,Hat,Layout,Light=1,Bright=72,Tempo=100;
-    internal bool Eco=true,AutoFade;
+    internal int Skin=PanelView.BorderCollie,Hat,Layout,Light=1,Bright=72,Tempo=100;
+    internal bool Eco=true,AutoFade,PlayToys=true,IconPlay=true,Sweater=true,HideFullScreen=true;
+    // 四位依次对应足球、漏食球、小鸭、绳结。旧配置默认全选。
+    internal const int AllToys=15;
+    internal int IdleToys=AllToys;
     internal int Theme, TypefaceId, PointSize=18, PauseKey=8,LockFunction=9;
     internal int Scale=100, Deck=75, Alpha=100, Life=33;
     internal double X=double.NaN,Y=double.NaN;
@@ -35,6 +38,7 @@ internal sealed class Preferences
                 var pair=row.Split('=');
                 if(pair.Length!=2) continue;
                 string v=pair[1];
+                if(p.ReadCompanion(pair[0],v))continue;
                 if(pair[0].StartsWith("Screen.",StringComparison.Ordinal)){
                     string[] parts=v.Split(',');
                     double sx,sy;
@@ -53,13 +57,21 @@ internal sealed class Preferences
                     case "Effects": p.Effects=bool.Parse(v); break;
                     case "KeysSound": p.KeysSound=bool.Parse(v); break;
                     case "Voice": p.Voice=bool.Parse(v); break;
-                    case "Skin": p.Skin=Limit(v,0,4); break;
+                    case "Skin": p.Skin=Limit(v,0,KeyView.Animals.Length-1); break;
                     case "Hat": p.Hat=Limit(v,0,4); break;
                     case "Layout": p.Layout=Limit(v,0,3); break;
                     case "Light": p.Light=Limit(v,0,4); break;
                     case "Bright": p.Bright=Limit(v,0,100); break;
                     case "Tempo": p.Tempo=Limit(v,50,200); break;
                     case "Eco": p.Eco=bool.Parse(v); break;
+                    case "HideFullScreen": p.HideFullScreen=bool.Parse(v); break;
+                    case "IconPlay": p.IconPlay=bool.Parse(v); break;
+                    case "PlayToys": p.PlayToys=bool.Parse(v); break;
+                    case "IdleToys":
+                        int mask;
+                        if(int.TryParse(v,out mask) && mask>0 && mask<=AllToys)p.IdleToys=mask;
+                        break;
+                    case "Sweater": p.Sweater=bool.Parse(v); break;
                     case "AutoFade": p.AutoFade=bool.Parse(v); break;
                     case "Theme": p.Theme=Limit(v,0,4); break;
                     case "TypefaceId": p.TypefaceId=Limit(v,0,2); break;
@@ -74,6 +86,7 @@ internal sealed class Preferences
                     case "JoinChinese": p.JoinChinese=bool.Parse(v); break;
                     case "WordEffects": p.WordEffects=bool.Parse(v); break;
                     case "FollowPointer": p.FollowPointer=bool.Parse(v); break;
+                    case "PlayWithPointer": p.PlayWithPointer=bool.Parse(v); break;
                     case "BubbleMotion": p.BubbleMotion=Limit(v,0,4); break;
                     case "Scale": p.Scale=Limit(v,60,200); break;
                     case "Deck": p.Deck=Limit(v,60,100); break;
@@ -96,15 +109,17 @@ internal sealed class Preferences
         {
             var lines=new System.Collections.Generic.List<string> {
                 "Layout="+Layout,"Light="+Light,"Bright="+Bright,"Tempo="+Tempo,"Eco="+Eco,"AutoFade="+AutoFade,
+                "HideFullScreen="+HideFullScreen,"IdleToys="+IdleToys,
                 "Mini="+Mini,"Merge="+Merge,"JoinLetters="+JoinLetters,"Scale="+Scale,"Deck="+Deck,"Alpha="+Alpha,"Life="+Life,
                 "ChineseBubbles="+ChineseBubbles,"WeChatBubbles="+WeChatBubbles,
-                "JoinChinese="+JoinChinese,"WordEffects="+WordEffects,"FollowPointer="+FollowPointer,"BubbleMotion="+BubbleMotion,
+                "JoinChinese="+JoinChinese,"WordEffects="+WordEffects,"FollowPointer="+FollowPointer,"PlayWithPointer="+PlayWithPointer,"BubbleMotion="+BubbleMotion,
                 "Board="+Board,"Game="+Game,"Roam="+Roam,"Keyboard="+Keyboard,"Mouse="+Mouse,"Effects="+Effects,
-                "Voice="+Voice,"KeysSound="+KeysSound,"Skin="+Skin,"Hat="+Hat,
+                "Voice="+Voice,"KeysSound="+KeysSound,"Skin="+Skin,"Hat="+Hat,"IconPlay="+IconPlay,"PlayToys="+PlayToys,"Sweater="+Sweater,
                 "Theme="+Theme,"TypefaceId="+TypefaceId,"PointSize="+PointSize,
                 "PauseKey="+PauseKey,"LockFunction="+LockFunction,
                 "X="+X.ToString("R",Format),"Y="+Y.ToString("R",Format)
             };
+            SaveCompanion(lines);
             foreach(var item in Positions)
                 lines.Add(item.Key+"="+item.Value.X.ToString("R",Format)+","+item.Value.Y.ToString("R",Format));
             File.WriteAllLines(file,lines);
@@ -135,14 +150,22 @@ internal sealed partial class KeyView
     static double Fit(double v,double a,double b) { return Math.Max(a,Math.Min(b,v)); }
     void LayoutPet(bool restore)
     {
+        CancelIcon();
+        StopPlay();
         placed=false;
-        panel.Skin=prefs.Skin;panel.Hat=prefs.Hat;
-        panel.Game=panel.Keys.Game=prefs.Game;panel.Roam=prefs.Roam;panel.ShowMouse=prefs.Mouse;panel.ShowKeys=prefs.Keyboard;
+        panel.Skin=prefs.Skin;panel.Hat=prefs.Hat;panel.Sweater=prefs.Sweater;
+        panel.AutoInvite=prefs.AutoInvite;
+        panel.PetOnly=appMode==AppMode.Pet;
+        panel.Game=panel.Keys.Game=prefs.Game && !panel.PetOnly;
+        panel.Roam=prefs.Roam && !panel.PetOnly;
+        panel.ShowMouse=prefs.Mouse;panel.ShowKeys=prefs.Keyboard;
         panel.Effects=panel.Trail.Effects=prefs.Effects;
         double right=Left+Width,bottom=Top+Height;
-        panel.Board=prefs.Board;
-        panel.Mini=prefs.Mini;
-        panel.Trail.Mini=prefs.Mini || prefs.Board;
+        panel.Board=prefs.Board && !panel.PetOnly;
+        panel.ToolTip=panel.Board && panel.Skin==PanelView.BorderCollie?
+            ToyBoxHint:"右键打开设置，按住左键拖动";
+        panel.Mini=prefs.Mini || panel.PetOnly;
+        panel.Trail.Mini=panel.Mini || panel.Board;
         panel.Merge=prefs.Merge;
         panel.JoinLetters=prefs.JoinLetters;
         ApplyBubbles(panel);
@@ -153,8 +176,8 @@ internal sealed partial class KeyView
         panel.SetLayout(prefs.Layout,panel.Buddy.Finish);
         panel.Light=prefs.Light;panel.Bright=prefs.Bright;panel.Tempo=prefs.Tempo;panel.Eco=prefs.Eco;
         panel.DeckScale=prefs.Deck/100.0;
-        panel.Width=prefs.Board?panel.BoardWidth:prefs.Game?290:prefs.Mini?148:372;
-        panel.Height=prefs.Board?panel.BoardHeight:prefs.Game?60:122;
+        panel.Width=panel.Board?panel.BoardWidth:panel.Game?290:panel.Mini?148:372;
+        panel.Height=panel.Board?panel.BoardHeight:panel.Game?60:122;
         if(adjusting){
             right=Left+(prevCenter-panel.BoardCenter+panel.Width)*Zoom;
             bottom=Top+panel.Height*Zoom;
@@ -187,12 +210,14 @@ internal sealed partial class KeyView
     }
     void Remember()
     {
-        if(WindowState==WindowState.Normal){ prefs.X=Left; prefs.Y=Top; StorePosition(); }
+        if(WindowState==WindowState.Normal && !panel.PetOnly){ prefs.X=Left; prefs.Y=Top; StorePosition(); }
         saveFailed=!prefs.Save(Preferences.FileName);
     }
     void SetLocked(bool value)
     {
         if(handle==IntPtr.Zero) return;
+        CancelIcon();
+        StopPlay();
         ReleasePet(true);placed=false;panel.Walking=panel.Falling=false;
         value=value && lockAvailable;
         int style=GetWindowLong(handle,-20);
@@ -201,7 +226,10 @@ internal sealed partial class KeyView
         panel.Locked=locked;
         HoverAt(0);
         panel.InvalidateVisual();
-        if(options!=null) Field<CheckBox>("lockCat").IsChecked=locked;
+        if(options!=null){
+            Field<CheckBox>("lockCat").IsChecked=locked;
+            RefreshAlbum();
+        }
     }
     T Field<T>(string name) where T:FrameworkElement { return (T)options.FindName(name); }
     bool updating;
@@ -217,8 +245,11 @@ internal sealed partial class KeyView
         Field<Button>("roam").Background=prefs.Roam?on:off;
         RefreshStudio(on,off);
         RefreshExtras();
+        RefreshCompanion();
         RefreshTabs(on,off);
         RefreshBubbleStudio(on,off);
+        RefreshToys();
+        RefreshAlbum();
         Field<Slider>("size").Value=prefs.Scale;
         Field<Slider>("deck").Value=prefs.Deck;
         Field<DockPanel>("deckRow").Visibility=prefs.Board?Visibility.Visible:Visibility.Collapsed;
@@ -257,6 +288,7 @@ internal sealed partial class KeyView
     }
     void OpenOptions()
     {
+        if(hiddenForFullScreen)SetFullScreenHidden(false);
         if(options!=null){ options.Activate(); return; }
         using(var stream=typeof(KeyView).Assembly.GetManifestResourceStream("Settings.xaml"))
             options=(Window)XamlReader.Load(stream);
@@ -281,9 +313,12 @@ internal sealed partial class KeyView
         InitStudio();
         InitExtras();
         InitBubbleStudio();
+        InitActionPreview();
         InitTabs();
+        InitCompanion();
+        InitAlbum();
         Field<Button>("reset").Click+=delegate {
-            prefs=new Preferences{Board=true,Mini=false}; SetLocked(false); BindShortcuts(); LayoutPet(true); Remember(); RefreshForm();
+            prefs=new Preferences{Board=true,Mini=false}; ResetCompanion(); SetLocked(false); BindShortcuts(); LayoutPet(true); Remember(); RefreshForm();
         };
         Field<CheckBox>("merge").Click+=delegate { prefs.Merge=Field<CheckBox>("merge").IsChecked==true; Change(); };
         Field<CheckBox>("letters").Click+=delegate { prefs.JoinLetters=Field<CheckBox>("letters").IsChecked==true; Change(); };
@@ -303,9 +338,11 @@ internal sealed partial class KeyView
         }
         form.Closed+=delegate {
             StopBubbleStudio();
+            StopActionPreview();
             options=null;
+            reportImage=null;
             waitForRelease=true;
-            if(handle!=IntPtr.Zero){ Remember(); UpdateState(); }
+            if(handle!=IntPtr.Zero){ Remember(); SyncApplication(); UpdateState(); }
         };
         RefreshForm();
         form.Show();

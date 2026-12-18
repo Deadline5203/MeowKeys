@@ -39,7 +39,7 @@
    <DockPanel x:Name="heading" Background="Transparent" Margin="0,0,0,14">
     <Button DockPanel.Dock="Right" x:Name="done" Content="完成" Background="#BEEFE3" FontWeight="Bold" IsCancel="True"/>
     <TextBlock FontSize="18" FontWeight="Bold" Text="喵爪键显" Margin="2,0,9,0" />
-    <TextBlock Foreground="#99665E" FontSize="13">3.4</TextBlock>
+    <TextBlock Foreground="#99665E" FontSize="13">4.0</TextBlock>
    </DockPanel>
    <UniformGrid Columns="5">
     <Button x:Name="board" Content="迷你键盘" Padding="1,7" Margin="0,0,3,0"/>
@@ -50,11 +50,12 @@
    </UniformGrid>
    <TextBlock x:Name="modeHint" FontSize="12" TextWrapping="Wrap" Foreground="#895246" Margin="3,8,0,10"/>
    <Border Background="#F5E5D9" CornerRadius="15" Padding="3" Margin="0,3,0,10">
-    <UniformGrid Columns="5">
+    <UniformGrid Columns="6">
      <Button x:Name="page0" Content="键盘与灯效" Padding="1,8" FontSize="12"/>
      <Button x:Name="page1" Content="我的宠物" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page6" Content="陪伴" Padding="1,8" FontSize="12"/>
      <Button x:Name="page4" Content="飘字互动" Padding="1,8" FontSize="12"/>
-     <Button x:Name="page2" Content="输入与快捷键" Padding="1,8" FontSize="12"/>
+     <Button x:Name="page2" Content="输入与快捷键" Padding="0,8" FontSize="11"/>
      <Button x:Name="page3" Content="小鱼干铺" Padding="1,8" FontSize="12"/>
     </UniformGrid>
    </Border>
@@ -128,6 +129,8 @@
     <CheckBox x:Name="eco" FontSize="13" VerticalContentAlignment="Center" ToolTip="降低键盘待机和环境灯的重绘频率">空闲时省电</CheckBox>
     <CheckBox x:Name="autoFade" FontSize="13" VerticalContentAlignment="Center" ToolTip="鼠标移到宠物上时降低不透明度，移开后恢复。锁定穿透时不生效">鼠标悬停时淡化</CheckBox>
    </UniformGrid>
+   <CheckBox x:Name="hideFullScreen" FontSize="13" Margin="4,7,0,0"
+     ToolTip="全屏游戏、视频和浏览器全屏时隐藏桌宠、键盘和飘字，切回桌面自动恢复。需要全屏显示按键时可关闭。">全屏时自动隐藏桌宠</CheckBox>
   </StackPanel>
   <StackPanel x:Name="section1" Visibility="Collapsed">
    <Border Background="#FFFEF9" CornerRadius="14" Padding="12" Margin="0,0,0,10">
@@ -138,17 +141,27 @@
       <TextBox x:Name="petInput" MaxLength="8" Padding="6,4" BorderBrush="#E6D3C3" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
      </DockPanel>
      <TextBlock x:Name="feelings" Margin="0,10,0,9" Foreground="#835148" FontSize="13"/>
+     <TextBlock x:Name="dailyBond" Margin="0,0,0,8" FontSize="12" Foreground="#24655B"
+       ToolTip="摸额头、点白爪击掌、连点鼻尖三次陪玩小黄鸭。每天每项首次增加 2 点亲密度，上限 100。"/>
      <DockPanel>
       <Button DockPanel.Dock="Right" x:Name="feed" Padding="12,6" Background="#BEEFE3"/>
+      <Button DockPanel.Dock="Right" x:Name="openActions" Content="动作预览" Padding="10,6" Margin="0,0,7,0" Background="#FFE4AB"/>
       <TextBlock x:Name="fish" FontWeight="Bold"/>
      </DockPanel>
+     <Button x:Name="openAlbum" Background="#FFE2D8" Margin="0,8,0,0" Padding="6,5" FontSize="13" FontWeight="Bold"/>
     </StackPanel>
    </Border>
    <Border Background="#FFFDF7" CornerRadius="14" Padding="10">
     <StackPanel>
-     <UniformGrid Columns="5" x:Name="skins"/>
+     <UniformGrid Rows="1" x:Name="skins"/>
      <UniformGrid Columns="5" x:Name="hats" Margin="0,8,0,1"/>
      <TextBlock x:Name="unlock" FontSize="12" Foreground="#895246" Margin="3,6,0,0"/>
+     <WrapPanel Margin="3,7,0,1">
+      <CheckBox x:Name="sweater" Margin="0,0,18,0" FontSize="13" VerticalContentAlignment="Center"
+        ToolTip="在键盘旁穿蓝黄条纹小衣服，可以和帽子一起搭配">蓝黄条纹小衣服</CheckBox>
+      <CheckBox x:Name="playToys" FontSize="13" VerticalContentAlignment="Center"
+        ToolTip="迷你键盘模式下，边牧空闲约 9 秒会跑到旁边玩。敲键或点击即可召回。锁定时留在原位。">边牧待机时离开键盘玩玩具</CheckBox>
+     </WrapPanel>
     </StackPanel>
    </Border>
    <Border Background="#FFE2D8" CornerRadius="14" Padding="12,9" Margin="0,10,0,0">
@@ -161,6 +174,171 @@
       <Border x:Name="progress" Background="#E87574" HorizontalAlignment="Left" CornerRadius="3"/>
      </Border>
      <UniformGrid Columns="3" x:Name="numbers"/>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+  <StackPanel x:Name="section7" Visibility="Collapsed">
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="12,10">
+    <StackPanel>
+     <DockPanel>
+      <Button x:Name="albumBack" Content="返回宠物" DockPanel.Dock="Right" FontSize="12" Padding="10,5"/>
+      <TextBlock Text="键盘旁陪玩" FontSize="16" FontWeight="Bold" Margin="0,0,12,0"/>
+      <CheckBox x:Name="autoInvite" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12" Content="待机时主动邀请"/>
+     </DockPanel>
+     <UniformGrid x:Name="playChoices" Columns="4" Margin="-3,9,-3,6"/>
+     <Border Height="1" Background="#F0DFD1" Margin="0,4,0,9"/>
+     <DockPanel>
+      <Button x:Name="tryIcon" DockPanel.Dock="Right" Content="试试咬图标" Padding="10,4" FontSize="12" Background="#FFE4B3"
+        ToolTip="优先叼起露出的桌面图标副本，没有合适目标时用爪印文件夹示范。"/>
+      <TextBlock Text="外出玩具箱" FontSize="16" FontWeight="Bold" Margin="0,0,10,0"/>
+      <TextBlock Text="点一下立即出发" Foreground="#835148" FontSize="12"/>
+     </DockPanel>
+     <UniformGrid x:Name="outingChoices" Columns="4" Margin="-3,6,-3,8"/>
+     <Border Background="#F7F2E9" CornerRadius="12" Padding="9,6,9,8" Margin="-2,0,-2,6">
+      <StackPanel>
+       <DockPanel>
+        <Button x:Name="allIdleToys" DockPanel.Dock="Right" Content="全选" Padding="9,3" FontSize="12" Background="#DFEDE5"/>
+        <CheckBox x:Name="autoOuting" VerticalAlignment="Center" VerticalContentAlignment="Center"
+          Content="待机外出" FontWeight="Bold" FontSize="13" Margin="0,0,13,0"/>
+        <CheckBox x:Name="iconPlay" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
+          Content="偶尔叼桌面图标" ToolTip="需开启待机外出。只显示图标副本，不移动文件，不改变桌面布局。"/>
+       </DockPanel>
+       <UniformGrid x:Name="idleChoices" Columns="4" Margin="-3,5,-3,4">
+        <UniformGrid.Resources>
+         <Style TargetType="CheckBox">
+          <Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="FontSize" Value="12"/>
+          <Setter Property="Margin" Value="2,0"/>
+          <Setter Property="Template">
+           <Setter.Value>
+            <ControlTemplate TargetType="CheckBox">
+             <Border x:Name="tile" Background="#FFFEFA" BorderBrush="#DDCFC1" BorderThickness="1" CornerRadius="9" Padding="1,5">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+               <Border x:Name="mark" Width="13" Height="13" CornerRadius="7" Background="#FFFDFC" BorderBrush="#B59C89" BorderThickness="1" Margin="0,0,4,0">
+                <Path x:Name="tick" Data="M 0,3 L 3,6 L 8,0" Stroke="White" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+               </Border>
+               <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+             </Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+               <Setter TargetName="tile" Property="Background" Value="#D8F3EB"/>
+               <Setter TargetName="tile" Property="BorderBrush" Value="#9BD5C6"/>
+               <Setter TargetName="mark" Property="Background" Value="#29786B"/>
+               <Setter TargetName="mark" Property="BorderBrush" Value="#29786B"/>
+               <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+               <Setter Property="Foreground" Value="#21584E"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#29786B"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="tile" Property="Opacity" Value=".7"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </Setter.Value>
+          </Setter>
+         </Style>
+        </UniformGrid.Resources>
+       </UniformGrid>
+       <TextBlock x:Name="idleSummary" Foreground="#775248" FontSize="12" TextWrapping="Wrap"/>
+      </StackPanel>
+     </Border>
+     <TextBlock x:Name="playHint" Foreground="#835148" TextWrapping="Wrap" FontSize="12"/>
+    </StackPanel>
+   </Border>
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="12,10" Margin="0,9,0,0">
+    <StackPanel>
+     <DockPanel>
+      <Button x:Name="bindFromAlbum" DockPanel.Dock="Right" Content="自定义快捷键彩蛋  ›" Padding="10,4" Background="#BEEFE3" FontSize="12"/>
+      <TextBlock Text="彩蛋图鉴" FontWeight="Bold" FontSize="16"/>
+      <TextBlock x:Name="albumCount" Foreground="#24655B" Margin="10,0,0,0" FontWeight="Bold"/>
+     </DockPanel>
+     <TextBlock x:Name="clue" FontSize="12" Foreground="#794337" Margin="0,5,0,6" TextWrapping="Wrap"/>
+     <UniformGrid x:Name="stamps" Columns="6" Margin="-2,0"/>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+  <StackPanel x:Name="section8" Visibility="Collapsed" TextElement.FontSize="13">
+   <DockPanel Margin="2,0,2,9">
+    <Button x:Name="bindingBack" DockPanel.Dock="Right" Content="返回" Background="#BEEFE3" Padding="13,5"/>
+    <TextBlock Text="自定义快捷键彩蛋" FontWeight="Bold" FontSize="16"/>
+   </DockPanel>
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="12,10">
+    <StackPanel>
+     <Grid>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="*"/>
+       <ColumnDefinition Width="1.12*"/>
+      </Grid.ColumnDefinitions>
+      <Border CornerRadius="12" Background="#FFEDCE" Margin="0,0,10,0">
+       <StackPanel VerticalAlignment="Center">
+        <Viewbox x:Name="eggExample" Height="121" IsHitTestVisible="False"/>
+        <TextBlock Text="循环试播 · 不计入图鉴" FontSize="11" Foreground="#835148" HorizontalAlignment="Center"/>
+       </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1">
+       <TextBlock Text="按键组合" FontWeight="Bold" Margin="0,0,0,4"/>
+       <DockPanel>
+        <ComboBox x:Name="eggModifier" Width="111" Height="28" VerticalContentAlignment="Center"/>
+        <ComboBox x:Name="eggKey" Margin="5,0,0,0" VerticalContentAlignment="Center"/>
+       </DockPanel>
+       <TextBlock Text="边牧动作" FontWeight="Bold" Margin="0,8,0,4"/>
+       <ComboBox x:Name="eggMotion" Height="28" VerticalContentAlignment="Center"/>
+       <Button x:Name="saveBinding" Margin="0,9,0,0" Background="#28695C" Foreground="White" FontWeight="Bold" Content="保存绑定"/>
+      </StackPanel>
+     </Grid>
+     <TextBlock x:Name="bindingNote" Text="同一组合再次保存可替换动作，移除后恢复默认。" TextWrapping="Wrap" Foreground="#24655B" FontSize="12" Margin="0,9,0,0"/>
+    </StackPanel>
+   </Border>
+   <Border Background="#FFFEF9" CornerRadius="14" Padding="13,11" Margin="0,9,0,0">
+    <StackPanel>
+     <TextBlock Text="我的绑定" FontWeight="Bold" FontSize="14"/>
+     <TextBlock x:Name="bindEmpty" Text="目前使用默认彩蛋" Foreground="#91645F" Margin="0,7,0,0"/>
+     <StackPanel x:Name="bindingList"/>
+    </StackPanel>
+   </Border>
+   <TextBlock FontSize="12" Foreground="#835148" Margin="4,9,4,0" TextWrapping="Wrap" Text="仅改变动画，快捷键仍会执行原操作。需选中边牧，开启键盘显示和快捷键彩蛋，并退出游戏模式。"/>
+  </StackPanel>
+  <StackPanel x:Name="section5" Visibility="Collapsed">
+   <Border Background="#FFFEF9" Padding="12" CornerRadius="14">
+    <StackPanel>
+     <DockPanel Margin="2,0,2,9">
+      <Button x:Name="backToPet" DockPanel.Dock="Right" Content="返回宠物" Padding="10,5" FontSize="12"/>
+      <TextBlock FontWeight="Bold">动作预览</TextBlock>
+      <TextBlock x:Name="actionTitle" Margin="10,0,0,0" Foreground="#A14A45" FontSize="13"/>
+     </DockPanel>
+     <Border Background="#FFF1E5" CornerRadius="14" Padding="0,8">
+      <Viewbox Height="190" x:Name="actionStage" Stretch="Uniform" IsHitTestVisible="False"/>
+     </Border>
+     <UniformGrid x:Name="actions" Columns="3" Margin="-2,8,-2,4">
+      <Button Content="追指针" Margin="2" Padding="3,7"/>
+      <Button Content="撒娇" Margin="2"/>
+      <Button Content="舔爪" Margin="2"/>
+      <Button Content="伸懒腰" Margin="2" Padding="3,7"/>
+      <Button Content="吃鱼" Margin="2"/>
+      <Button Content="睡醒" Margin="2"/>
+      <Button Content="追足球" Margin="2" Padding="3,7"/>
+      <Button Content="漏食球" Margin="2" Padding="3,7"/>
+      <Button Content="小黄鸭" Margin="2" Padding="3,7"/>
+      <Button Content="甩绳结" Margin="2" Padding="3,7"/>
+      <Button Content="连打吐舌" Margin="2" Padding="2,6" ToolTip="连续快速敲键"/>
+      <Button Content="舔鼻尖" Margin="2" Padding="2,6" ToolTip="点一下黑鼻头"/>
+      <Button Content="眨眨眼" Margin="2" Padding="2,6" ToolTip="轻点左耳或右耳"/>
+      <Button Content="击个掌" Margin="2" Padding="2,6" ToolTip="点一下搭在键盘上的白爪"/>
+      <Button Content="藏小鸭" Margin="2" Padding="2,6" ToolTip="连点黑鼻头三下，每次间隔小于 0.85 秒"/>
+      <Button Content="哼小曲" Margin="2" Padding="2,6" ToolTip="左右耳交替点三下，每次间隔小于 0.85 秒"/>
+      <Button Content="趴键盘" Margin="2" Padding="2,6" ToolTip="迷你键盘空闲约 22 秒，边牧会趴下来"/>
+      <Button Content="打喷嚏" Margin="2" Padding="2,6" ToolTip="按住鼻子至少 0.6 秒，不拖动再松开"/>
+      <Button Content="捂脸" Margin="2" Padding="2,6" ToolTip="连点额头五下，每次间隔小于 0.85 秒"/>
+      <Button Content="委屈" Margin="2" Padding="2,6" ToolTip="快速按两次退格键"/>
+      <Button Content="侧睡吐舌" Margin="2" Padding="2,6" ToolTip="迷你键盘空闲一分钟，侧躺时会露出舌尖"/>
+      <Button Content="翻肚皮" Margin="2" Padding="2,6" ToolTip="侧睡约 12 秒后翻身，偶尔蹬蹬后腿"/>
+      <Button Content="求摸摸" Margin="2" Padding="2,6" ToolTip="在迷你键盘模式开启鼠标逗猫，指针停在嘴边约 2 秒"/>
+      <Button Content="竖耳听" Margin="2" Padding="2,6" ToolTip="迷你键盘空闲约 4 秒，看它竖起耳朵"/>
+      <Button Content="偷看你" Margin="2" Padding="2,6" ToolTip="迷你键盘空闲约 25 秒，趴下后睁开一只眼"/>
+      <Button Content="顺顺毛" Margin="2" ToolTip="开启鼠标逗猫，指针在额头左右来回滑，不用按键"/>
+      <Button Content="挠耳朵" Margin="2" ToolTip="迷你键盘空闲约 6 秒，有时会抬起后腿挠耳朵"/>
+      <Button Content="抱鸭入睡" Margin="2" ToolTip="迷你键盘连点鼻尖三下，停手等它自然睡着"/>
+     </UniformGrid>
+     <TextBlock x:Name="actionHint" FontSize="12" Margin="2,4" Foreground="#895246" TextWrapping="Wrap">循环试播，点击可重播。预览不消耗小鱼干，不计入养成和统计。</TextBlock>
     </StackPanel>
    </Border>
   </StackPanel>
@@ -224,6 +402,11 @@
     <CheckBox x:Name="joinChinese" Margin="0,4" ToolTip="间隔 1.2 秒内连续选词会合并显示，每泡最多 10 个字">中文连续合并</CheckBox>
     <CheckBox x:Name="wordEffects" Margin="0,4" ToolTip="爱你、喜欢你、哈哈、摸摸会触发小表情">关键词表情</CheckBox>
     <CheckBox x:Name="followPointer" Margin="0,4" ToolTip="空闲时看向鼠标，敲键时优先看向猫爪">视线跟随鼠标</CheckBox>
+    <CheckBox x:Name="playPointer" Margin="0,4" ToolTip="空闲时把指针移到脸旁，小猫会伸爪。移开后再靠近可以重试。漫游和游戏模式停用。">鼠标逗猫</CheckBox>
+    <DockPanel>
+     <Button x:Name="bindFromInput" DockPanel.Dock="Right" Padding="7,3" Background="#BEEFE3" Content="自定义" FontSize="12"/>
+     <CheckBox x:Name="shortcutEggs" Margin="0,4" ToolTip="开启键盘显示，试试 Ctrl + S、Ctrl + F、Ctrl + Z。先复制再粘贴还有隐藏动作！游戏模式停用。">边牧快捷键彩蛋</CheckBox>
+    </DockPanel>
    </UniformGrid>
    <CheckBox x:Name="wechat" Margin="4,4,0,2" FontSize="13">微信聊天框兼容（实验性）</CheckBox>
    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#895246" Margin="4,0,4,5">开启后，在支持的微信聊天框用空格或数字选词，会读取并飘出本次新增的短文本。私密聊天请暂停。</TextBlock>
@@ -244,6 +427,90 @@
     </StackPanel>
    </Border>
    <TextBlock TextWrapping="Wrap" Foreground="#895246" FontSize="12" Margin="6,14">连打字母显示 hua，快捷键显示 Ctrl + C。<LineBreak/>输入密码前请暂停，暂停会清空气泡。</TextBlock>
+  </StackPanel>
+  <StackPanel x:Name="section9" Visibility="Collapsed" TextElement.FontSize="13">
+   <DockPanel Margin="0,0,0,7">
+    <Button x:Name="reportBack" Content="‹  返回陪伴" Padding="10,6"/>
+    <Button x:Name="saveReport" DockPanel.Dock="Right" Content="保存 PNG" Background="#BEEFE3" Padding="11,6" FontWeight="Bold"/>
+    <TextBlock Text="七天趋势" VerticalAlignment="Center" Margin="14,0,7,0"/>
+    <ComboBox x:Name="reportMetric" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+   </DockPanel>
+   <Image x:Name="reportCard" MaxHeight="335" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
+   <TextBlock x:Name="reportHint" Foreground="#835148" FontSize="12" TextAlignment="Center" Margin="0,6,0,0"/>
+  </StackPanel>
+  <StackPanel x:Name="section6" Visibility="Collapsed" TextElement.FontSize="13">
+   <StackPanel.Resources>
+    <Style TargetType="ComboBox">
+     <Setter Property="Height" Value="27"/>
+     <Setter Property="VerticalContentAlignment" Value="Center"/>
+     <Setter Property="MinWidth" Value="82"/>
+    </Style>
+   </StackPanel.Resources>
+   <StackPanel x:Name="routine">
+    <Border Background="#FFFEF9" CornerRadius="14" Padding="13,10">
+     <StackPanel>
+      <DockPanel>
+       <Button x:Name="openReport" DockPanel.Dock="Right" Content="陪伴日报  ›" Padding="8,6" Margin="6,0,0,0" FontSize="12" Background="#FFE2D8"/>
+       <Button x:Name="showRules" DockPanel.Dock="Right" Background="#BEEFE3" Content="应用规则  ›" Padding="10,6"/>
+       <TextBlock Text="边牧性格" FontWeight="Bold"/>
+       <ComboBox x:Name="character" Margin="5,0,7,0"/>
+       <CheckBox x:Name="dayCycle" VerticalAlignment="Center" VerticalContentAlignment="Center" Content="昼夜作息"/>
+      </DockPanel>
+      <TextBlock x:Name="characterHint" TextWrapping="Wrap" FontSize="12" Foreground="#895246" Margin="0,7,0,0"/>
+     </StackPanel>
+    </Border>
+    <Border Background="#E1F6EF" CornerRadius="14" Padding="14,11" Margin="0,9">
+     <StackPanel>
+      <DockPanel>
+       <TextBlock x:Name="countdown" FontWeight="Bold" FontSize="18" Foreground="#235D53"/>
+       <TextBlock x:Name="focusTotal" TextAlignment="Right" Foreground="#24655B"/>
+      </DockPanel>
+      <UniformGrid Columns="2" Margin="0,9">
+       <DockPanel Margin="0,0,12,0"><TextBlock Text="专注" Margin="0,0,9,0"/><ComboBox x:Name="focusTime"/></DockPanel>
+       <DockPanel Margin="10,0,0,0"><TextBlock Text="休息" Margin="0,0,9,0"/><ComboBox x:Name="breakTime"/></DockPanel>
+      </UniformGrid>
+      <DockPanel>
+       <Button x:Name="focusStop" DockPanel.Dock="Right" Background="#FFFEF9" Content="结束" Width="100" Margin="8,0,0,0"/>
+       <Button x:Name="focusStart" Background="#28695C" Foreground="White" FontWeight="Bold"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="#FFFEF9" Padding="14,11" CornerRadius="14">
+     <StackPanel>
+      <TextBlock Text="日常提醒" FontWeight="Bold" FontSize="14"/>
+      <UniformGrid Columns="3" Margin="0,7,0,8">
+       <StackPanel Margin="0,0,8,0"><TextBlock Text="喝水间隔" Margin="0,0,0,4"/><ComboBox x:Name="waterTime"/></StackPanel>
+       <StackPanel Margin="4,0"><TextBlock Text="起身间隔" Margin="0,0,0,4"/><ComboBox x:Name="moveTime"/></StackPanel>
+       <StackPanel Margin="8,0,0,0"><TextBlock Text="下班时间" Margin="0,0,0,4"/><ComboBox x:Name="endTime"/></StackPanel>
+      </UniformGrid>
+      <TextBlock Text="关掉设置后，提醒会出现在宠物头顶。全屏隐藏或暂停显示时，倒计时暂停，下班提醒延后。" TextWrapping="Wrap" Foreground="#895246" FontSize="12"/>
+     </StackPanel>
+    </Border>
+   </StackPanel>
+   <StackPanel x:Name="appRules" Visibility="Collapsed">
+    <DockPanel Margin="2,0,3,10">
+     <Button x:Name="showRoutine" Content="‹  返回陪伴" Padding="10,6" Background="#BEEFE3"/>
+     <TextBlock Text="应用规则" Margin="12,0,0,0" FontWeight="Bold" FontSize="16"/>
+    </DockPanel>
+    <Border Background="#FFFEF9" Padding="14,12" CornerRadius="14">
+     <StackPanel>
+      <TextBlock Text="按前台程序的文件名切换，未添加的程序沿用全局设置。" TextWrapping="Wrap"/>
+      <DockPanel Margin="0,10,0,7">
+       <Button x:Name="pickProgram" DockPanel.Dock="Right" Margin="6,0,0,0" Padding="11,6" Content="选择程序"/>
+       <TextBox x:Name="ruleProgram" ToolTip="程序文件名，例如 Weixin.exe" VerticalContentAlignment="Center" Padding="5,1" MaxLength="244"/>
+      </DockPanel>
+      <DockPanel>
+       <Button x:Name="addRule" DockPanel.Dock="Right" Background="#28695C" Foreground="White" Margin="6,0,0,0" Padding="11,6" Content="保存规则"/>
+       <ComboBox x:Name="ruleMode"/>
+      </DockPanel>
+      <TextBlock x:Name="ruleMessage" Foreground="#24655B" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Text="可以输入 Weixin.exe，也可以直接选择程序。"/>
+     </StackPanel>
+    </Border>
+    <StackPanel x:Name="ruleList" Margin="6,3,6,11"/>
+    <Border Background="#FFE8DE" Padding="13,10" CornerRadius="14">
+     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#794337" LineHeight="21">只留宠物 · 收起键盘和飘字，保留宠物互动<LineBreak/>只显快捷键 · 显示 Ctrl、Alt 或 Win 组合，隐藏中文和鼠标<LineBreak/>完全隐藏 · 暂停输入显示，切走后自动恢复<LineBreak/>同名程序共用规则。开启全屏隐藏时，全屏优先。</TextBlock>
+    </Border>
+   </StackPanel>
   </StackPanel>
   <StackPanel x:Name="section3" Visibility="Collapsed">
    <Border CornerRadius="14" Background="#FFFEF9" Padding="12">

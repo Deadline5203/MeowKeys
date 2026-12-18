@@ -15,7 +15,10 @@ internal sealed partial class KeyView
     void ApplyBubbles(PanelView pet)
     {
         pet.WordEffects=prefs.WordEffects;
+        pet.ShortcutEggs=prefs.ShortcutEggs;
+        pet.Bindings=prefs.Bindings;
         pet.FollowPointer=prefs.FollowPointer;
+        pet.PlayWithPointer=prefs.PlayWithPointer;
         pet.Trail.JoinChinese=prefs.JoinChinese;
         pet.Trail.MotionStyle=prefs.BubbleMotion;
         pet.Trail.Lifetime=prefs.Life*100;
@@ -47,11 +50,13 @@ internal sealed partial class KeyView
                 sampleIndex=i;RefreshForm();
             };
         }
-        foreach(string id in new[]{"joinChinese","wordEffects","followPointer"}){
+        foreach(string id in new[]{"joinChinese","wordEffects","followPointer","playPointer","shortcutEggs"}){
             Field<CheckBox>(id).Click+=delegate{
                 prefs.JoinChinese=Field<CheckBox>("joinChinese").IsChecked==true;
                 prefs.WordEffects=Field<CheckBox>("wordEffects").IsChecked==true;
+                prefs.ShortcutEggs=Field<CheckBox>("shortcutEggs").IsChecked==true;
                 prefs.FollowPointer=Field<CheckBox>("followPointer").IsChecked==true;
+                prefs.PlayWithPointer=Field<CheckBox>("playPointer").IsChecked==true;
                 Change();
             };
         }
@@ -70,7 +75,10 @@ internal sealed partial class KeyView
         }
         Field<CheckBox>("joinChinese").IsChecked=prefs.JoinChinese;
         Field<CheckBox>("wordEffects").IsChecked=prefs.WordEffects;
+        Field<CheckBox>("shortcutEggs").IsChecked=prefs.ShortcutEggs;
         Field<CheckBox>("followPointer").IsChecked=prefs.FollowPointer;
+        Field<CheckBox>("playPointer").IsChecked=prefs.PlayWithPointer;
+        Field<CheckBox>("playPointer").IsEnabled=!prefs.Game && !prefs.Roam;
         Field<CheckBox>("joinChinese").IsEnabled=Field<CheckBox>("wordEffects").IsEnabled=
             prefs.ChineseBubbles && prefs.Keyboard && !prefs.Game;
         Field<CheckBox>("followPointer").IsEnabled=!prefs.Game;
@@ -84,7 +92,7 @@ internal sealed partial class KeyView
     {
         samplePet.Clear();
         ApplyBubbles(samplePet);
-        samplePet.Skin=prefs.Skin; samplePet.Hat=prefs.Hat;
+        samplePet.Skin=prefs.Skin; samplePet.Hat=prefs.Hat;samplePet.Sweater=prefs.Sweater;
         samplePet.Effects=samplePet.Trail.Effects=prefs.Effects;
         sampleStart=Environment.TickCount;
         sampleSecond=sampleIndex!=0;
@@ -111,12 +119,19 @@ internal sealed partial class KeyView
     void SelectPage(int page)
     {
         tabIndex=page;
-        for(int i=0;i<5;i++){
+        Field<StackPanel>("section5").Visibility=page==5?Visibility.Visible:Visibility.Collapsed;
+        Field<StackPanel>("section7").Visibility=page==7?Visibility.Visible:Visibility.Collapsed;
+        Field<StackPanel>("section8").Visibility=page==8?Visibility.Visible:Visibility.Collapsed;
+        Field<StackPanel>("section9").Visibility=page==9?Visibility.Visible:Visibility.Collapsed;
+        if(page==9)RefreshReport();
+        int selected=page==9?6:page==8?editorBack==7?1:2:page==5 || page==7?1:page;
+        for(int i=0;i<=6;i++){
+            if(i==5)continue;
             Field<StackPanel>("section"+i).Visibility=i==page?Visibility.Visible:Visibility.Collapsed;
             var b=Field<Button>("page"+i);
-            b.Background=i==page?PanelView.Ink("69433F"):Brushes.Transparent;
-            b.Foreground=i==page?Brushes.White:PanelView.Ink("603C37");
-            b.FontWeight=i==page?FontWeights.Bold:FontWeights.Normal;
+            b.Background=i==selected?PanelView.Ink("69433F"):Brushes.Transparent;
+            b.Foreground=i==selected?Brushes.White:PanelView.Ink("603C37");
+            b.FontWeight=i==selected?FontWeights.Bold:FontWeights.Normal;
         }
         Field<ScrollViewer>("pages").ScrollToTop();
     }
@@ -148,6 +163,7 @@ internal sealed partial class KeyView
         Field<Button>("crown").Click+=delegate{Buy(4);};
         Field<CheckBox>("eco").Click+=delegate{prefs.Eco=Field<CheckBox>("eco").IsChecked==true;Change();};
         Field<CheckBox>("autoFade").Click+=delegate{prefs.AutoFade=Field<CheckBox>("autoFade").IsChecked==true;Change();};
+        Field<CheckBox>("hideFullScreen").Click+=delegate{SetHideFullScreen(Field<CheckBox>("hideFullScreen").IsChecked==true);};
         foreach(string id in new[]{"bright","tempo"}){
             Field<Slider>(id).ValueChanged+=delegate{
                 if(updating)return;
@@ -200,10 +216,16 @@ internal sealed partial class KeyView
         Field<Slider>("tempo").Value=prefs.Tempo;
         Field<CheckBox>("eco").IsChecked=prefs.Eco;
         Field<CheckBox>("autoFade").IsChecked=prefs.AutoFade;
+        Field<CheckBox>("hideFullScreen").IsChecked=prefs.HideFullScreen;
         RefreshLights();
         var pet=panel.Buddy;var a=panel.Stats;
         Field<TextBlock>("petName").Text=pet.Name;
-        Field<TextBlock>("feelings").Text=pet.Mood+"   ·   饱食 "+pet.Full+"%   ·   亲密 "+pet.Bond+"%   ·   "+pet.Stage;
+        Field<TextBlock>("feelings").Text=panel.Feeling+"   ·   饱食 "+pet.Full+"%   ·   亲密 "+pet.Bond+"%   ·   "+pet.Stage;
+        var daily=Field<TextBlock>("dailyBond");
+        daily.Visibility=prefs.Skin==PanelView.BorderCollie?Visibility.Visible:Visibility.Collapsed;
+        daily.Text="今日互动   "+(pet.Done(Interaction.Pat)?"✓":"○")+" 摸头    "+
+            (pet.Done(Interaction.Five)?"✓":"○")+" 击掌    "+(pet.Done(Interaction.Duck)?"✓":"○")+
+            " 陪玩小鸭    "+(pet.Bond==100?"亲密已满":"每项 +2");
         Field<TextBlock>("fish").Text=Field<TextBlock>("wallet").Text="小鱼干 × "+pet.Fish;
         var feed=Field<Button>("feed");
         feed.Content=panel.Paused?"暂停中":pet.Full>=100?"吃饱啦":pet.Fish==0?"等待小鱼干":"喂一条  ·  饱食 +25";

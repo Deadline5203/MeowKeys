@@ -14,6 +14,8 @@ internal sealed class Activity
     internal int Keyboard,Clicks,MinutesMs,Best,Xp,Apm,Cps;
     internal int Level { get { return 1+Xp/500; } }
     internal bool WriteError;
+    internal int Day {get{return day;}}
+    internal Action BeforeReset;
     readonly int[] actions=new int[600], clicks=new int[10];
     int idx,remainder,day,last,flush;
     bool active;
@@ -21,6 +23,7 @@ internal sealed class Activity
     internal void ResetDay(int date)
     {
         if(day==date) return;
+        if(day!=0 && BeforeReset!=null)BeforeReset();
         day=date;
         Keyboard=Clicks=MinutesMs=0;
         Stop();
@@ -169,10 +172,19 @@ internal sealed partial class KeyView
     int lastStep;
     bool placed;
     Point grab;
-    bool heldPet;
+    int grabAt;
+    bool heldPet,heldToy;
     bool ReadShown(int code)
     {
-        if(code<=6) return prefs.Mouse && pressed(code);
+        if(code<=6){
+            if(!prefs.Mouse || !pressed(code))return false;
+            // 全局采样可能早于 WPF 的按下事件。玩具上的左键交给桌宠，避免先唤醒它。
+            if(code==1){
+                Point pos;
+                if(heldToy || (panel.CanPlayHit && TryPointer(panel,out pos) && panel.PlayHit(pos)!=PlayKind.None))return false;
+            }
+            return true;
+        }
         if(ordered && LiveKeys.Letter(code)) return prefs.Keyboard && letterDown[code-65];
         if(prefs.Board && prefs.Keyboard){
             int bit=code==16?1:code==17?2:code==18?4:code==91?8:0;
@@ -186,8 +198,18 @@ internal sealed partial class KeyView
     void ActivateLife()
     {
         panel.Stats.Load(Activity.DataFile);
+        panel.Stats.BeforeReset=SaveReport;
+        reportTick=Environment.TickCount;
         panel.Buddy.Load(Care.FileName);
         if(panel.Buddy.Sync(Activity.Today,panel.Stats.MinutesMs))panel.Buddy.Save(Care.FileName);
+        // 只有桌面上的真实互动会写存档。预览使用独立的 PanelView。
+        panel.OnDiscovery=delegate{panel.Buddy.Save(Care.FileName);};
+        panel.OnInteraction=delegate(Interaction kind){
+            int today=Activity.Today;
+            panel.Stats.ResetDay(today);
+            panel.Buddy.Sync(today,panel.Stats.MinutesMs);
+            if(panel.Buddy.Reward(kind))panel.Buddy.Save(Care.FileName);
+        };
         if(prefs.Hat==4 && !panel.Buddy.Has(4))prefs.Hat=0;
         panel.Keys.OnPress=delegate(int code,int time){
             bool mouse=code<=6;
@@ -198,6 +220,7 @@ internal sealed partial class KeyView
             }
             panel.Signal(code,time);
             if(code>=256)return;
+            panel.Stats.ResetDay(Activity.Today);
             panel.Stats.Add(mouse);
             if(!mouse && prefs.KeysSound) Tone(time,false);
         };
@@ -210,7 +233,20 @@ internal sealed partial class KeyView
     void Carry(MouseButtonEventArgs e)
     {
         if(heldPet) return;
+        StopPlay();
+        Point pos=e.GetPosition(panel);
+        PlayKind toy=running?panel.PlayHit(pos):PlayKind.None;
+        if(toy!=PlayKind.None){
+            if(CaptureMouse()){
+                heldPet=heldToy=true;
+                panel.GrabToy(toy,pos,Environment.TickCount);
+            }
+            e.Handled=true;
+            return;
+        }
+        if(panel.PlayingTogether)panel.EndTogether();
         grab=e.GetPosition(this);
+        grabAt=Environment.TickCount;
         heldPet=CaptureMouse();
         dragging=heldPet;
         panel.Picked=false;
@@ -219,6 +255,7 @@ internal sealed partial class KeyView
     void OnCarry(object sender,MouseEventArgs e)
     {
         if(!heldPet || locked) return;
+        if(heldToy){panel.DragToy(e.GetPosition(panel),Environment.TickCount);return;}
         Vector delta=e.GetPosition(this)-grab;
         if(!panel.Picked && delta.Length<4)return;
         panel.Picked=true;
@@ -230,9 +267,22 @@ internal sealed partial class KeyView
         if(!heldPet)return;
         heldPet=false;
         if(IsMouseCaptured)ReleaseMouseCapture();
-        if(!cancel && !panel.Picked && running && !prefs.Game)
+        if(heldToy){
+            heldToy=false;
+            panel.DropToy(cancel,Environment.TickCount);
+            return;
+        }
+        // 松手时才判断轻点，保留从爪印开始拖动桌宠的操作。
+        if(!cancel && !panel.Picked && panel.ToyBoxPaw(new Point(grab.X/Zoom,grab.Y/Zoom))){
+            dragging=false;
+            OpenToyBox();
+            return;
+        }
+        if(!cancel && !panel.Picked && running && !panel.Game)
         {
-            panel.Pat(Environment.TickCount);
+            double dx=grab.X/Zoom-(panel.Board?panel.BoardCenter:panel.Mini?74:66);
+            int now=Environment.TickCount;
+            panel.TouchPet(now,dx,grab.Y/Zoom,unchecked(now-grabAt));
             if(prefs.Voice) Tone(Environment.TickCount,true);
         }
         dragging=false;panel.Picked=false;
@@ -250,13 +300,15 @@ internal sealed partial class KeyView
     {
         panel.Stats.Tick(now);
         if(panel.Buddy.Sync(Activity.Today,panel.Stats.MinutesMs))panel.Buddy.Save(Care.FileName);
-        FadePet(prefs.AutoFade && !dragging && !locked && IsMouseOver,.2);
-        if(dragging || prefs.Game || !IsLoaded){lastStep=now;return;}
+        FadePet(prefs.AutoFade && !dragging && !locked && IsMouseOver && !panel.CanPlayHit && !panel.AskingForPat && !panel.Petting,.2);
+        if(dragging || panel.Game || !IsLoaded){lastStep=now;return;}
         double dt=Math.Min(.045,Math.Max(0,unchecked(now-lastStep)/1000.0));lastStep=now;
-        if(!panel.FollowPointer && (!panel.Roam || locked))return;
+        bool chase=panel.PlayWithPointer && !panel.Roam;
+        if(!panel.PlayingTogether && !panel.FollowPointer && !chase && (!panel.Roam || locked))return;
         Point cursor;
         if(!TryPointer(panel,out cursor))return;
-        panel.AimAt(cursor.X-(prefs.Board?panel.BoardCenter:prefs.Mini?74:66),cursor.Y-(prefs.Board?61:53),dt);
+        panel.GuardDuck(cursor);
+        panel.AimAt(cursor.X-(panel.Board?panel.BoardCenter:panel.Mini?74:66),cursor.Y-(panel.Board?61:53),dt);
         if(!panel.Roam || locked)return;
         if(!placed){travel.Place(Left,Top);placed=true;}
         var bounds=ScreenArea(Left+Width/2,Top+Height/2);

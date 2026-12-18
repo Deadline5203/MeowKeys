@@ -111,6 +111,7 @@ internal sealed partial class KeyView
     }
     void BringBack()
     {
+        if(hiddenForFullScreen)SetFullScreenHidden(false);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         if(!IsVisible) Show();
         var area=SystemParameters.WorkArea;
@@ -118,12 +119,45 @@ internal sealed partial class KeyView
         placed=false;
         Remember();
     }
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point position);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
+    static bool PointerOnDesktop()
+    {
+        System.Drawing.Point point;
+        if(!GetCursorPos(out point))return false;
+        return IsDesktopWindow(WindowFromPoint(point));
+    }
+    static bool IsDesktopWindow(IntPtr target)
+    {
+        IntPtr root=GetAncestor(target,2); // GA_ROOT
+        IntPtr shell=GetShellWindow();
+        if(root==IntPtr.Zero || shell==IntPtr.Zero)return false;
+        if(root==shell)return true;
+        // 部分 Windows 版本把桌面图标放在 Explorer 的 WorkerW 窗口下。
+        int pid,shellPid;
+        if(GetWindowThreadProcessId(root,out pid)==0 || GetWindowThreadProcessId(shell,out shellPid)==0 || pid!=shellPid)return false;
+        var name=new System.Text.StringBuilder(32);
+        GetClassName(root,name,name.Capacity);
+        return name.ToString()=="WorkerW";
+    }
     void CreateTray()
     {
         menu=new Forms.ContextMenuStrip();
         menu.Items.Add("喵爪键显  ·  打开设置",null,delegate {OpenOptions();});
+        var toys=menu.Items.Add("边牧玩具箱",null,delegate {OpenToyBox();});
+        var focus=menu.Items.Add("专注计时",null,delegate {
+            OpenOptions();
+            ShowRules(false);
+            SelectPage(6);
+            RefreshClock();
+        });
         var pause=menu.Items.Add("暂停显示",null,delegate {TogglePause();});
         var pin=menu.Items.Add("锁定并穿透",null,delegate {SetLocked(!locked);});
+        var fullScreen=new Forms.ToolStripMenuItem("全屏时自动隐藏桌宠");
+        fullScreen.Click+=delegate { SetHideFullScreen(!prefs.HideFullScreen); };
+        menu.Items.Add(fullScreen);
         var monitor=menu.Items.Add("移至下一屏",null,delegate {NextMonitor();});
         menu.Items.Add("移回主屏幕",null,delegate {StorePosition();BringBack();});
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -133,20 +167,27 @@ internal sealed partial class KeyView
         menu.Items.Add("退出",null,delegate {Close();});
         menu.Opening+=delegate{
             SyncStartup();
+            focus.Text="陪伴  ·  "+TimerLabel();
+            toys.Visible=panel.Board && panel.Skin==PanelView.BorderCollie && !hiddenForFullScreen;
             monitor.Visible=Forms.Screen.AllScreens.Length>1;
             pause.Text=panel.Paused?"继续显示":"暂停并清屏";
+            fullScreen.Checked=prefs.HideFullScreen;
             pin.Enabled=lockAvailable;
             pin.Text=locked?"解除锁定":"锁定并穿透";
         };
         trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(KeyView).Assembly.Location);
-        tray=new Forms.NotifyIcon{Icon=trayIcon,Text="喵爪键显 3.4 · 双击打开设置",ContextMenuStrip=menu,Visible=true};
+        tray=new Forms.NotifyIcon{Icon=trayIcon,Text="喵爪键显 4.0 · 双击打开设置",ContextMenuStrip=menu,Visible=true};
         tray.DoubleClick+=delegate {OpenOptions();};
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnScreensChanged;
     }
     void OnScreensChanged(object sender,EventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(delegate {
-            if(handle!=IntPtr.Zero && WindowState==WindowState.Normal)LayoutPet(false);
+            if(handle==IntPtr.Zero || WindowState!=WindowState.Normal)return;
+            // 独占全屏可能临时降低分辨率，等回到桌面再校正位置。
+            CheckFullScreen();
+            if(hiddenForFullScreen)screenChanged=true;
+            else LayoutPet(false);
         }));
     }
     void RemoveTray()

@@ -50,6 +50,10 @@ internal sealed partial class PanelView
     }
     internal void AimAt(double dx,double dy,double seconds)
     {
+        if(PlayingTogether)return;
+        if(Skin==BorderCollie)StrokeHead(dx,dy);
+        Approach(dx,dy,seconds);
+        if(Board && Skin==BorderCollie)RequestPat(dx,dy,seconds);
         // A direction vector keeps the gaze responsive even when the cursor
         // is far away. A soft centre prevents jitter right over the nose.
         double distance=Math.Sqrt(dx*dx+dy*dy+78*78);
@@ -65,7 +69,7 @@ internal sealed partial class PanelView
     bool patted,printed,keyOn,mouseOn,wheelOn;
     internal bool Petting {get{return patted && unchecked(Now-patAt)<950;}}
     internal bool CanWalk {get{return !Paused && !Picked && !Petting && Idle>=2300 && Idle<30000;}}
-    bool Yawn {get{return Idle>=27600 && Idle<29300;}}
+    bool Yawn {get{return QuietHours && Idle>=6200 && Idle<7700 || Idle>=27600 && Idle<29300 || Idle>=57900 && Idle<59300;}}
     static readonly Brush charcoal=Ink("474051"),slate=Ink("918193"),tan=Ink("DB713A"),
         cinnamon=Ink("EF995B"),cherry=Ink("FF667E"),night=Ink("252334"),ice=Ink("E2DBFB"),dim=Ink("786D89");
     static readonly Brush rainbow=BuildRainbow();
@@ -85,13 +89,24 @@ internal sealed partial class PanelView
         else {keyAt=t;keyOn=true;}
         if(Game || printed) InvalidateVisual();
     }
-    internal void Pat(int t)
+    internal void Pat(int t,int side=0)
     {
-        patAt=t;patted=true;lastInput=t;started=true;
+        StopTrick();
+        WakeStretch(t);
+        WakeUp(t);
+        pats=feedingNow?0:patted && unchecked(t-patAt)<850?Math.Min(3,pats+1):1;
+        patSide=side;
+        missed=swatting=false;
+        lastCuddle=t;patAt=t;patted=true;lastInput=t;started=true;
         InvalidateVisual();
     }
     void ResetLife()
     {
+        ResetDaily();
+        StopTrick();pant=pantPhase=0;
+        chin=0;backspaces=0;drooping=false;
+        swatting=nearFace=missed=false;alert=wakeDepth=armLift=affection=patPhase=0;
+        twitchSide=nextTwitch=pats=patSide=0;
         Walking=Falling=patted=printed=keyOn=mouseOn=wheelOn=false;
         Tier=0;Squash=0;LookX=LookY=0;
     }
@@ -142,7 +157,7 @@ internal sealed partial class PanelView
     }
     internal static DrawingImage Portrait(int skin,int hat){
         var group=new DrawingGroup();
-        using(var d=group.Open()) Cat(d,false,false,0,false,skin,hat);
+        using(var d=group.Open())Cat(d,false,false,0,false,skin,hat);
         group.Freeze(); return new DrawingImage(group);
     }
     void Fire(DrawingContext d){
@@ -155,20 +170,21 @@ internal sealed partial class PanelView
     }
     void Body(DrawingContext d)
     {
+        if(Skin==BorderCollie){CollieBody(d);return;}
         bool sleep=Sleeping&&!Picked;
         double w=Walking?Math.Sin(Stride):0;
         double hang=Picked?Math.Sin(Now*.009):0;
         double stretch=Picked?1.12:Falling?1.06:1-Squash*.15;
         double roll=sleep?Math.Min(1,(Idle-60000)/930.0):0;
         if(Paused)roll=0;
-        double settle=Idle>=30000 && !Picked?1:0;
+        double settle=Picked?0:Ease((Idle-30000)/1100.0);
         d.PushTransform(new ScaleTransform(1+(1-stretch)*.4,stretch,66,107));
         d.PushTransform(new RotateTransform(7*hang+2*w,66,20));
         d.PushTransform(new TranslateTransform(0,-Math.Abs(w)*3));
         if(Skin!=4){
-            d.PushTransform(new RotateTransform(10*Math.Sin(Now*.007),95,90));
-            const string tail="M84 91 C126 105 125 68 111 72";
-            Path(d,tail,null,cocoa,14);Path(d,tail,null,Fur(Skin),9);d.Pop();
+            At(d,83,86,.74);
+            Tail(d,Walking?.8:0);
+            d.Pop();
         }
         if(roll>.01){
             At(d,66,75+Math.Sin(Now*.002)*1.8);
@@ -197,9 +213,9 @@ internal sealed partial class PanelView
             Path(d,"M44 70 Q66 82 88 70",null,rose,5);
             Oval(d,gold,66,77,5,5,cocoa,1.5);
             double s=.9;
-            At(d,21+LookX,6+settle*17+Math.Sin(Now*.003)*1.5+LookY*.75,s);
-            d.PushTransform(new RotateTransform((Petting?-8:2*w)+MoodTilt+LookX,50,45));
-            Cat(d,Yawn,MoodHappy || Petting,LookX,Picked,Skin,Hat,LookY,Yawn,MoodFace,Picked?0:Blink);
+            At(d,21+LookX+Cuddle*6,6+settle*17+Math.Sin(Now*.003)*1.5+LookY*.75,s);
+            d.PushTransform(new RotateTransform(2*w+Cuddle*10+MoodTilt+LookX,50,45));
+            Cat(d,Yawn,MoodHappy || Petting,LookX,Picked,Skin,Hat,LookY,Yawn,MoodFace,Picked?0:Blink,Ear(-1),Ear(1));
             d.Pop();d.Pop();
             for(int i=0;i<2;i++){
                 double side=i==0?-1:1;
@@ -219,13 +235,23 @@ internal sealed partial class PanelView
     }
     void Extras(DrawingContext d){
         DrawMood(d,66,32,55);
-        if(Petting){
-            double f=Math.Max(0,unchecked(Now-patAt)/950.0);
-            d.PushOpacity(Math.Min(1,(1-f)*4));
-            Heart(d,18,40-f*28,.75);Heart(d,112,39-f*27,1);Heart(d,124,49-f*18,.55);
+        if(Puzzled>0){
+            d.PushOpacity(Puzzled);
+            Label(d,this,"?",66+53*swatSide,22-7*Puzzled,23,cocoa,24);
             d.Pop();
         }
-        if(printed){
+        if(Petting && !feedingNow){
+            double f=Math.Max(0,unchecked(Now-patAt)/950.0);
+            d.PushOpacity(Math.Min(1,(1-f)*4));
+            Heart(d,112+4*Math.Sin(f*6),39-f*27,.8+.1*pats);
+            if(pats>=2)Heart(d,18,40-f*28,.8);
+            if(pats>=3){
+                Heart(d,124,54-f*26,.58);
+                Heart(d,8,61-f*24,.55);
+            }
+            d.Pop();
+        }
+        if(!Board && printed && Effects){
             double f=Math.Max(0,unchecked(Now-printAt)/450.0);
             d.PushOpacity(Math.Max(0,1-f*f));At(d,65,95-12*f,.7+.45*f);
             Oval(d,cream,0,0,14,14,edge,1.7);Paw(d,0,0,.9,rose);d.Pop();d.Pop();

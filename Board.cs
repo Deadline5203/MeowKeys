@@ -144,6 +144,13 @@ internal sealed partial class PanelView
     }
     void BoardTap(int code,int time)
     {
+        if(code!=16 && code!=17 && code!=18 && code!=91)mainPressed=true;
+        if(PlayingTogether)EndTogether();
+        ResetDaily();
+        if(!LiveKeys.Mouse(code)){
+            StopTrick();
+            if(Skin==BorderCollie && !Game)CollieKey(code,time);
+        }
         if(!Board)return;
         PerformStrike(code,time);
     }
@@ -237,6 +244,27 @@ internal sealed partial class PanelView
         }
         boardBase.Freeze();baseDpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
     }
+    internal Geometry BehindDeck(Point corner,Size scene)
+    {
+        double s=DeckScale;
+        // 远处图标可能让跑动窗口横跨整屏。只从实际窗口范围中扣掉键盘和鼠标。
+        var devices=new GeometryGroup{FillRule=FillRule.Nonzero};
+        devices.Children.Add(new RectangleGeometry(new Rect(corner.X+5*s,corner.Y+92,
+            (546-cutX)*s,(160-cutY)*s),18*s,18*s));
+        devices.Children.Add(new RectangleGeometry(new Rect(corner.X+(561-cutX)*s,
+            corner.Y+92+(67-cutY)*s,50*s,91*s),25*s,25*s));
+        var clip=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(scene)),devices);
+        clip.Freeze();
+        return clip;
+    }
+    internal bool ToyBoxPaw(Point p)
+    {
+        if(!Board || Skin!=BorderCollie || Locked)return false;
+        // 与 DrawDeck 使用同一套缩放和布局偏移，覆盖虚拟鼠标下半部。
+        double x=p.X/DeckScale+cutX;
+        double y=92+(p.Y-92)/DeckScale+cutY;
+        return x>=562 && x<=610 && y>=198 && y<=246;
+    }
     void DrawDevice(DrawingContext d)
     {
         Box(d,shadow,562,166,50,88,25);
@@ -251,18 +279,35 @@ internal sealed partial class PanelView
         for(int j=0;j<3;j++)Box(d,edge,584,173+4*j,4,1,.5);
         Box(d,lit[6]?mint:rim,557,193,4.5,10,2,cocoa,1);
         Box(d,lit[5]?mint:rim,557,206,4.5,10,2,cocoa,1);
-        Paw(d,586,221,.93,rose);
+        // 在鼠标本来的爪印上做一次按压回弹，不再往宠物脸前叠图标。
+        double size=Hover==3?1.12:.93;
+        if(printed && Effects){
+            double t=Unit(unchecked(Now-printAt)/450.0);
+            double wave=1-(1-t)*(1-t);
+            d.PushOpacity(1-t*t);
+            Oval(d,blush,586,221,11+8*wave,11+8*wave,rose,2*(1-t)+.5);
+            d.Pop();
+            size+=.26*Math.Sin(Math.PI*wave)-.18*(1-Ease(t*6));
+        }
+        Paw(d,586,221,size,rose);
     }
     void DrawMitt(DrawingContext d,Mitt m,int side)
     {
-        double z=1-.22*m.ReachAmount;
+        double five=HighFive(side);
+        double z=1-(Skin==BorderCollie?.08:.22)*m.ReachAmount+five*.38+Cover*(1.26/DeckScale-1);
         At(d,m.Pos.X,m.Pos.Y-6,z);
         d.PushTransform(new RotateTransform(Math.Max(-21,Math.Min(21,(m.Pos.X-m.Home.X)*.13)) + side*5));
         Oval(d,shadow,0,7,14,6);
         d.PushTransform(new ScaleTransform(1+.13*m.Impact,1-.19*m.Impact,0,9));
-        Box(d,Skin==2?slate:paper,-13,-11,26,20,10,cocoa,2.25);
-        Path(d,"M-4 8 L-4 4 M4 8 L4 4",null,edge,1.5);
-        if(m.ReachAmount>0)Oval(d,pink,0,-3,4*m.ReachAmount,2.4*m.ReachAmount);
+        double lift=side==swatSide?armLift*(1-m.ReachAmount):0;
+        if(m.Busy)lift=Math.Max(lift,.9*Math.Sin(m.ReachAmount*Math.PI));
+        if(Skin==BorderCollie)ColliePaw(d);
+        else{
+            Box(d,Skin==2?slate:paper,-13,-11,26,20,10,cocoa,2.25);
+            if(lift<.5)Path(d,"M-4 8 L-4 4 M4 8 L4 4",null,edge,1.5);
+        }
+        Pads(d,Math.Max(lift,five));
+        if(Effects)FiveSpark(d,five);
         d.Pop();
         d.Pop();d.Pop();
     }
